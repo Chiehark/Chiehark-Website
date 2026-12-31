@@ -8,7 +8,7 @@ const lang = language(Astro.params.lang),
 if (lang !== Astro.params.lang) return Astro.rewrite("/404");
 const entries = await home(lang);
 const lead = entries[0]?.featured ? entries.shift() : null;
-const recent = entries.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+const recent = entries.slice(0, 6);
 ---
 
 <Base title="Chiehark Blog" lang={lang}>
@@ -34,7 +34,11 @@ const recent = entries.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
     </a>
   )}
   <div class="row spread heading">
-    <h2>{zh ? "最新文章" : "Latest articles"}</h2>
+    {lead ? (
+      <h2>{zh ? "最新文章" : "Latest articles"}</h2>
+    ) : (
+      <h1>{zh ? "最新文章" : "Latest articles"}</h1>
+    )}
     <a class="text" href={"/" + lang + "/articles"}>
       {zh ? "全部文章" : "All articles"} <Icon name="arrow_forward" size={20} />
     </a>

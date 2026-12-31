@@ -32,6 +32,11 @@ function paged(n: number) {
   <h1>{title}</h1>
   <form class="search row" role="search">
     {saved && <input type="hidden" name="saved" value="1" />}
+    {["tag", "category"]
+      .filter((k) => params.get(k))
+      .map((key) => (
+        <input type="hidden" name={key} value={params.get(key)} />
+      ))}
     <label class="query row">
       <Icon name="search" />
       <input
@@ -62,7 +67,7 @@ function paged(n: number) {
     <p role="status">
       {zh ? "共 " + count + " 篇文章" : count + (count === 1 ? " article" : " articles")}
     </p>
-    {["q", "topic", "date", "page"].some((k) => params.get(k)) && (
+    {["q", "topic", "date", "page", "tag", "category"].some((k) => params.get(k)) && (
       <a class="text" href={Astro.url.pathname + (saved ? "?saved=1" : "")}>
         {zh ? "清除筛选" : "Reset filters"}
       </a>

@@ -15,29 +15,29 @@ export type Post = {
   date: string;
   name: string | null;
   machine: number;
-  source: string;
-  revision: string;
+  otherSlug?: string;
 };
 export const live = "p.status='published' AND p.deleted_at IS NULL";
 export const group = "coalesce(p.translation_group,p.id)";
 export const available = "EXISTS (SELECT 1 FROM ec_posts p WHERE " + live + " AND " + group + "=?)";
 // Rank human versions first. Read only the revision EmDash marked live.
-const query = `WITH visible AS (
+const published = (where = "") => `WITH visible AS (
  SELECT p.id,${group} article,p.slug,p.locale,p.published_at date,u.name,
- p.live_revision_id revision,r.data source,t.result translation,
+ r.data source,t.result translation,
  row_number() OVER (PARTITION BY ${group} ORDER BY (p.locale=?1) DESC,p.published_at DESC,p.id) pos
  FROM ec_posts p JOIN revisions r ON r.id=p.live_revision_id
  LEFT JOIN users u ON u.id=p.author_id AND u.disabled=0
  LEFT JOIN ck_translation t ON t.entry=p.id AND t.locale=?1 AND t.revision=p.live_revision_id
- WHERE ${live}
+ WHERE ${live} ${where}
 ), versions AS (
  SELECT *,coalesce(translation,source) data FROM visible WHERE pos=1
 ), articles AS (
- SELECT id,article,slug,locale,date,name,revision,source,translation IS NOT NULL machine,
+ SELECT id,article,slug,locale,date,name,translation IS NOT NULL machine,
  json_extract(data,'$.title') title,coalesce(json_extract(data,'$.excerpt'),'') excerpt,
  coalesce(json_extract(source,'$.topic'),'') topic,coalesce(json_extract(data,'$.content'),'[]') content,
  coalesce(json_extract(source,'$.featured'),0) featured,json_extract(source,'$.featured_image') image FROM versions
 )`;
+const query = published();
 export function list(lang: Lang, params = new URLSearchParams(), savedBy?: string) {
   const args: string[] = [lang],
     filters: string[] = [];
@@ -53,6 +53,14 @@ export function list(lang: Lang, params = new URLSearchParams(), savedBy?: strin
   if (topic) {
     filters.push("article IN (SELECT article FROM visible WHERE json_extract(source,'$.topic')=?)");
     args.push(topic);
+  }
+  for (const name of ["category", "tag"]) {
+    const term = params.get(name);
+    if (!term) continue;
+    filters.push(`article IN (SELECT v.article FROM visible v JOIN content_taxonomies c
+      ON c.entry_id=v.id AND c.collection='posts' JOIN taxonomies t ON c.taxonomy_id=t.id
+      WHERE t.name=? AND t.slug=?)`);
+    args.push(name, term);
   }
   if (date) {
     filters.push("substr(date,1," + (date.length === 4 ? 4 : 7) + ")=?");
@@ -78,15 +86,27 @@ export const facets = (lang: Lang) =>
     lang,
   );
 export const home = (lang: Lang) =>
-  rows<Post>(query + " SELECT * FROM articles ORDER BY featured DESC,date DESC,id LIMIT 7", lang);
+  rows<Post>(
+    query +
+      ` SELECT * FROM articles ORDER BY
+    id IS (SELECT id FROM articles WHERE featured=1 ORDER BY date DESC,id LIMIT 1) DESC,
+    date DESC,id LIMIT 7`,
+    lang,
+  );
+export const feed = (lang: Lang) =>
+  rows<Pick<Post, "slug" | "title" | "excerpt" | "date" | "article">>(
+    query + " SELECT slug,title,excerpt,date,article FROM articles ORDER BY date DESC,id LIMIT 20",
+    lang,
+  );
 export const article = (lang: Lang, slug: string) =>
   sql(
-    query +
-      " SELECT * FROM articles WHERE article=(SELECT article FROM visible WHERE slug=? ORDER BY pos LIMIT 1)",
+    published(`AND ${group}=(SELECT ${group} FROM ec_posts p WHERE p.slug=? AND ${live}
+      AND p.live_revision_id IS NOT NULL ORDER BY (p.locale=?1) DESC,p.id LIMIT 1)`) +
+      " SELECT *, (SELECT slug FROM visible WHERE locale<>?1 LIMIT 1) otherSlug FROM articles",
     lang,
     slug,
   ).first<Post>();
-export const link = (lang: Lang, post: Post) =>
+export const link = (lang: Lang, post: Pick<Post, "slug">) =>
   "/" + lang + "/posts/" + encodeURIComponent(post.slug);
 export function cover(post: Post) {
   const img = post.image && JSON.parse(post.image);

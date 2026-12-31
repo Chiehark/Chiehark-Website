@@ -157,3 +157,27 @@ test("controls stay in place across responsive widths and language switches reta
     expect(page.url()).not.toContain(encodeURIComponent(value));
   }
 });
+
+test("each feed contains only the four live articles with working localized links", async ({
+  page,
+}) => {
+  for (const lang of ["zh", "en"]) {
+    const response = await page.request.get("/rss.xml?lang=" + lang);
+    expect(response.status()).toBe(200);
+    const data = await page.evaluate(
+      (xml) => {
+        const document = new DOMParser().parseFromString(xml, "application/xml");
+        return {
+          language: document.querySelector("language")?.textContent,
+          links: Array.from(document.querySelectorAll("item link"), (el) => el.textContent),
+        };
+      },
+      await response.text(),
+    );
+    expect(data.language).toBe(lang);
+    expect(data.links.sort()).toEqual(
+      ["garden", "letter", "night", "sea"].map((slug) => origin + "/" + lang + "/posts/" + slug),
+    );
+    for (const url of data.links) expect((await page.request.get(url!)).status()).toBe(200);
+  }
+});

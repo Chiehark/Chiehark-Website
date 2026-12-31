@@ -56,6 +56,9 @@ const login = "/account?lang=" + lang + "&next=" + encodeURIComponent(Astro.url.
   title={post.title}
   description={post.excerpt}
   canonical={!preview ? new URL(link(lang, post), Astro.url).href : undefined}
+  alternate={
+    !preview && post.otherSlug ? link(zh ? "en" : "zh", { slug: post.otherSlug }) : undefined
+  }
 >
   <article class="reader">
     <div class="row spread">

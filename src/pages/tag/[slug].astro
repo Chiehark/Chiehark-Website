@@ -3,7 +3,7 @@ import { language } from "../../server/posts";
 return Astro.redirect(
   "/" +
     language(Astro.cookies.get("lang")?.value) +
-    "/articles?topic=" +
+    "/articles?tag=" +
     encodeURIComponent(Astro.params.slug!),
 );
 ---

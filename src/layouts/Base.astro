@@ -2,13 +2,14 @@
 import Icon from "../components/Icon.astro";
 import { viewer } from "../server/auth";
 import "../styles/site.css";
-const { title, lang = "zh", account = false, description, canonical } = Astro.props;
+const { title, lang = "zh", account = false, description, canonical, alternate } = Astro.props;
 const user = await viewer(Astro.request);
 const zh = lang === "zh",
   other = zh ? "en" : "zh";
 const url = Astro.url;
 const changeLang = new URL(url);
 if (account) changeLang.searchParams.set("lang", other);
+else if (alternate) changeLang.pathname = alternate;
 else
   changeLang.pathname = /^\/(zh|en)(\/|$)/.test(url.pathname)
     ? url.pathname.replace(/^\/(zh|en)/, "/" + other)
@@ -37,7 +38,10 @@ const themes = [
     {canonical && <link rel="canonical" href={canonical} />}
     {account && <meta name="robots" content="noindex,nofollow" />}
     <link rel="icon" href={logo} />
-    <link rel="alternate" type="application/rss+xml" href="/rss.xml" />
+    {canonical && alternate && (
+      <link rel="alternate" hreflang={other} href={new URL(alternate, url).href} />
+    )}
+    <link rel="alternate" type="application/rss+xml" href={"/rss.xml?lang=" + lang} />
     <script is:inline>
       try {
         const t = document.documentElement.dataset.theme;
@@ -157,7 +161,7 @@ const themes = [
       <div class="row">
         <a href={home + "articles"}>{zh ? "全部文章" : "All articles"}</a>
         <a href={acc}>Account</a>
-        <a href="/rss.xml">RSS</a>
+        <a href={"/rss.xml?lang=" + lang}>RSS</a>
         <a href="https://github.com/Chiehark/Chiehark-Website">GitHub</a>
       </div>
     </footer>
