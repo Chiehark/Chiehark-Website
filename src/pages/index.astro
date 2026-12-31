@@ -1,0 +1,7 @@
+---
+import { viewer } from "../server/auth";
+import { language } from "../server/posts";
+const user = await viewer(Astro.request);
+const lang = language(user?.lang ?? Astro.cookies.get("lang")?.value);
+return Astro.redirect("/" + lang + "/");
+---

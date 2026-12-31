@@ -1,0 +1,154 @@
+@import "../styles/fonts.css";
+
+html[data-mode] {
+  --ck-bg: #fff;
+  --ck-ink: #23191f;
+  --ck-rose: #91335b;
+  --ck-wash: #ffebf1;
+  --ck-nav: #fff8fa;
+  --ck-line: #eadfe3;
+  --font-emdash: Roboto, "Noto Sans SC Variable", "PingFang SC", sans-serif;
+}
+html[data-mode="dark"] {
+  --ck-bg: #171315;
+  --ck-ink: #fff2f6;
+  --ck-rose: #ffb1cf;
+  --ck-wash: #4c2838;
+  --ck-nav: #241e21;
+  --ck-line: #55434b;
+}
+#admin-root {
+  font-family: var(--font-emdash);
+  --color-kumo-elevated: var(--ck-bg);
+  --color-kumo-hairline: var(--ck-line);
+  --color-kumo-line: var(--ck-line);
+  --text-color-kumo-default: var(--ck-ink);
+  --color-kumo-brand: var(--ck-rose);
+  --color-emdash-hover: var(--ck-wash);
+}
+#admin-root aside,
+#admin-root aside [data-sidebar="sidebar"] {
+  background: var(--ck-nav);
+  border-color: var(--ck-line);
+}
+#admin-root aside img {
+  border-radius: 50%;
+}
+#admin-root aside :is(a, button) {
+  border-radius: 20px;
+  min-height: 39px;
+}
+#admin-root aside :is([data-active="true"], [aria-current="page"], a:hover, button:hover) {
+  background: var(--ck-wash);
+  color: var(--ck-rose);
+}
+#admin-root header {
+  min-height: 64px;
+  border-color: var(--ck-line);
+}
+#admin-root main > .space-y-6 > div .ring-kumo-hairline,
+#admin-root main > .space-y-6 .rounded-lg.ring {
+  border-radius: 20px;
+  overflow: hidden;
+}
+#admin-root main h1 {
+  font-size: 1.85rem;
+  letter-spacing: -0.025em;
+  font-weight: 550;
+}
+#admin-root main > .space-y-6 > div:first-child :is(button, a) {
+  border-radius: 30px;
+  padding: 9px 17px;
+  height: auto;
+  background: var(--ck-wash);
+  color: var(--ck-rose);
+  box-shadow: none;
+}
+chiehark-tasks:not(:empty) {
+  display: grid;
+  gap: 8px;
+  border-radius: 24px;
+  background: var(--ck-wash);
+  padding: 20px clamp(17px, 3vw, 32px);
+  color: var(--ck-ink);
+  animation: ck-enter 0.23s ease-out;
+}
+chiehark-tasks > div,
+chiehark-tasks h2,
+chiehark-tasks :is(a, button),
+chiehark-preferences,
+chiehark-preferences :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+chiehark-tasks h2 {
+  font-size: 19px;
+  font-weight: 560;
+}
+chiehark-tasks > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 40px;
+}
+chiehark-tasks > div + div {
+  border-top: 1px solid var(--ck-line);
+  padding-top: 8px;
+}
+chiehark-tasks :is(a, button) {
+  overflow-wrap: anywhere;
+  min-height: 38px;
+  color: var(--ck-rose);
+  font-weight: 550;
+  cursor: pointer;
+}
+chiehark-tasks small {
+  margin-inline-start: auto;
+}
+chiehark-tasks button,
+chiehark-tasks > div:first-child a {
+  background: var(--ck-bg);
+  border-radius: 22px;
+  padding: 8px 16px;
+}
+chiehark-tasks a:hover {
+  text-decoration: underline;
+}
+chiehark-preferences {
+  gap: 2px;
+}
+chiehark-preferences :is(a, button, select) {
+  background: var(--ck-bg);
+  color: var(--ck-ink);
+  cursor: pointer;
+  padding: 7px 9px;
+  border-radius: 26px;
+  min-height: 40px;
+}
+chiehark-preferences :is(a, button, select):hover {
+  background: var(--ck-wash);
+}
+@keyframes ck-enter {
+  from {
+    opacity: 0.4;
+    transform: translateY(5px);
+  }
+}
+@media (max-width: 600px) {
+  #admin-root header {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  chiehark-preferences select {
+    max-width: 66px;
+  }
+  chiehark-preferences :is(a, button, select) {
+    padding: 4px 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #admin-root * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

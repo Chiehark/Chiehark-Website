@@ -1,0 +1,32 @@
+---
+import { PortableText } from "emdash/ui";
+import Base from "../../layouts/Base.astro";
+import { sql } from "../../server/db";
+import { language } from "../../server/posts";
+import { viewer } from "../../server/auth";
+import "../../styles/reader.css";
+const lang = language(Astro.cookies.get("lang")?.value);
+const preview = Astro.url.searchParams.has("_preview"),
+  me = await viewer(Astro.request);
+const page = await sql(
+  `SELECT coalesce(json_extract(r.data,'$.title'),p.title) title,coalesce(json_extract(r.data,'$.content'),p.content,'[]') content FROM ec_pages p LEFT JOIN revisions r ON r.id=${preview ? "p.draft_revision_id" : "p.live_revision_id"}
+WHERE p.slug=? AND p.deleted_at IS NULL AND ((?=0 AND p.status='published') OR (?=1 AND ?>=20 AND (?>=40 OR p.author_id=?))) ORDER BY (p.locale=?) DESC LIMIT 1`,
+  Astro.params.slug,
+  +preview,
+  +preview,
+  me?.role || 0,
+  me?.role || 0,
+  me?.id || "",
+  lang,
+).first<{ title: string; content: string }>();
+if (!page) return Astro.rewrite("/404");
+---
+
+<Base title={page.title} {lang}>
+  <article class="reader">
+    <h1>{page.title}</h1>
+    <div class="prose">
+      <PortableText value={JSON.parse(page.content)} />
+    </div>
+  </article>
+</Base>

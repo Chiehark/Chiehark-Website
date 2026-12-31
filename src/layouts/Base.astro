@@ -1,0 +1,217 @@
+---
+import Icon from "../components/Icon.astro";
+import { viewer } from "../server/auth";
+import "../styles/site.css";
+const { title, lang = "zh", account = false, description, canonical } = Astro.props;
+const user = await viewer(Astro.request);
+const zh = lang === "zh",
+  other = zh ? "en" : "zh";
+const url = Astro.url;
+const changeLang = new URL(url);
+if (account) changeLang.searchParams.set("lang", other);
+else
+  changeLang.pathname = /^\/(zh|en)(\/|$)/.test(url.pathname)
+    ? url.pathname.replace(/^\/(zh|en)/, "/" + other)
+    : "/" + other + "/";
+const theme = user?.theme || Astro.cookies.get("theme")?.value || "system";
+const name = "Chiehark " + (account ? "Account" : "Blog");
+const acc = "/account?lang=" + lang;
+const home = "/" + lang + "/";
+const logo = import.meta.env.PUBLIC_CK_PRIVATE_LOGO === "1" ? "/brand/logo.png" : "/mark.svg";
+const themes = [
+  ["system", zh ? "跟随系统" : "System", "devices"],
+  ["light", zh ? "浅色" : "Light", "light_mode"],
+  ["dark", zh ? "深色" : "Dark", "dark_mode"],
+];
+---
+
+<!doctype html>
+<html lang={zh ? "zh-CN" : "en"} data-theme={theme} data-member={user ? "yes" : "no"}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="same-origin" />
+    <title>{title===name?name:title+' · '+name}</title>
+    {description && <meta name="description" content={description} />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {account && <meta name="robots" content="noindex,nofollow" />}
+    <link rel="icon" href={logo} />
+    <link rel="alternate" type="application/rss+xml" href="/rss.xml" />
+    <script is:inline>
+      try {
+        const t = document.documentElement.dataset.theme;
+        if (t === "dark" || t === "light") document.documentElement.style.colorScheme = t;
+        localStorage.setItem("emdash-theme", t);
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a href="#main" class="skip">
+      {zh ? "跳到正文" : "Skip to content"}
+    </a>
+    <header>
+      <div class="top row">
+        <a class="brand row" href={account ? acc : home}>
+          <img src={logo} width="42" height="42" alt="" />
+          <span>
+            Chiehark <b>{account ? "Account" : "Blog"}</b>
+          </span>
+        </a>
+        {!account && (
+          <nav class="row">
+            <a aria-current={url.pathname === home ? "page" : undefined} href={home}>
+              {zh ? "首页" : "Home"}
+            </a>
+            <a
+              aria-current={url.pathname.endsWith("/articles") ? "page" : undefined}
+              href={home + "articles"}
+            >
+              {zh ? "全部文章" : "All articles"}
+            </a>
+          </nav>
+        )}
+        <div class="tools row">
+          {account ? (
+            <a class="text back" aria-label={zh ? "返回博客" : "Back to Blog"} href={home}>
+              <Icon name="arrow_back" size={20} />
+              <span>Blog</span>
+            </a>
+          ) : (
+            <a class="round" aria-label={zh ? "搜索" : "Search"} href={home + "articles#q"}>
+              <Icon name="search" size={24} />
+            </a>
+          )}
+          <a
+            class="round switch"
+            data-language={other}
+            href={changeLang.pathname + changeLang.search}
+            aria-label={zh ? "Switch to English" : "切换到中文"}
+            title={zh ? "English" : "中文"}
+          >
+            <Icon name="language" size={23} />
+          </a>
+          <button popovertarget="appearance" class="round" aria-label={zh ? "外观" : "Appearance"}>
+            <Icon name="contrast" size={23} />
+          </button>
+          <div popover id="appearance">
+            {themes.map(([key, label, icon]) => (
+              <button class="row" data-mode={key} aria-pressed={key === theme}>
+                <Icon name={icon} size={20} />
+                {label}
+                <Icon name="check" size={17} />
+              </button>
+            ))}
+          </div>
+          {user ? (
+            <>
+              <button
+                popovertarget="member"
+                class="avatar"
+                aria-label={zh ? "账号菜单" : "Account menu"}
+              >
+                {user.image ? (
+                  <img src={user.image} alt="" referrerpolicy="no-referrer" />
+                ) : (
+                  (user.name || user.email)[0].toUpperCase()
+                )}
+              </button>
+              <div popover id="member">
+                <strong>{user.name || user.email}</strong>
+                <a href={acc}>
+                  <Icon name="manage_accounts" />
+                  Chiehark Account
+                </a>
+                <a href={home + "articles?saved=1"}>
+                  <Icon name="bookmark" />
+                  {zh ? "我的收藏" : "Bookmarks"}
+                </a>
+                {user.role >= 20 && (
+                  <a href="/_emdash/admin/">
+                    <Icon name="dashboard" />
+                    {zh ? "仪表板" : "Dashboard"}
+                  </a>
+                )}
+                <button data-logout>
+                  <Icon name="logout" />
+                  {zh ? "退出登录" : "Sign out"}
+                </button>
+              </div>
+            </>
+          ) : (
+            !account && (
+              <a class="signin" href={acc}>
+                {zh ? "登录" : "Sign in"}
+              </a>
+            )
+          )}
+        </div>
+      </div>
+    </header>
+    <main id="main" class:list={["wrap", { account }]}>
+      <slot />
+    </main>
+    <footer class="row wrap spread">
+      <span>© {new Date().getFullYear()} Chiehark</span>
+      <div class="row">
+        <a href={home + "articles"}>{zh ? "全部文章" : "All articles"}</a>
+        <a href={acc}>Account</a>
+        <a href="/rss.xml">RSS</a>
+        <a href="https://github.com/Chiehark/Chiehark-Website">GitHub</a>
+      </div>
+    </footer>
+    <div id="toast" role="status"></div>
+    <script>
+      import { request, toast } from "../utils/client";
+      const html = document.documentElement,
+        zh = html.lang !== "en";
+      function cookie(key: string, value: string) {
+        document.cookie = key + "=" + value + "; Path=/; SameSite=Lax; Max-Age=31536000";
+      }
+      cookie("lang", zh ? "zh" : "en");
+      cookie("emdash-locale", zh ? "zh-CN" : "en");
+      const preference = async (data: object) => {
+        if (html.dataset.member === "yes") await request("preference", data);
+      };
+      document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(
+        (b) =>
+          (b.onclick = async () => {
+            const mode = b.dataset.mode!;
+            html.dataset.theme = mode;
+            html.style.colorScheme = mode === "system" ? "light dark" : mode;
+            cookie("theme", mode);
+            try {
+              localStorage.setItem("emdash-theme", mode);
+            } catch {}
+            for (const btn of document.querySelectorAll("[data-mode]"))
+              btn.setAttribute("aria-pressed", String(btn === b));
+            document.getElementById("appearance")!.hidePopover();
+            try {
+              await preference({ theme: mode });
+            } catch {
+              toast(zh ? "账号偏好同步失败" : "Could not sync preference");
+            }
+          }),
+      );
+      const change = document.querySelector<HTMLAnchorElement>("[data-language]")!;
+      change.onclick = async (e) => {
+        e.preventDefault();
+        try {
+          await preference({ lang: change.dataset.language });
+        } catch {
+          toast(zh ? "语言同步失败" : "Could not sync language");
+        }
+        location.assign(change.href);
+      };
+      document.querySelector("[data-logout]")?.addEventListener("click", async () => {
+        const r = await fetch("/api/auth/sign-out", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        });
+        if (r.ok) location.assign(zh ? "/zh/" : "/en/");
+        else toast(zh ? "退出失败，请重试" : "Could not sign out");
+      });
+    </script>
+  </body>
+</html>

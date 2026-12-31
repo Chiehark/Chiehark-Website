@@ -1,0 +1,198 @@
+.account {
+  width: min(1090px, 92%);
+}
+.account h1 {
+  font-size: clamp(30px, 3.2vw, 42px);
+  margin-bottom: 8px;
+}
+.login {
+  max-width: 960px;
+  margin: clamp(24px, 7vh, 92px) auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(28px, 6vw, 90px);
+  padding: clamp(22px, 4.5vw, 64px);
+  border-radius: 34px;
+}
+.login h1 {
+  margin: 24px 0 14px;
+  font-size: 48px;
+}
+.login img {
+  width: 100%;
+  margin-top: 18px;
+  object-fit: contain;
+  border-radius: 26px;
+  background: var(--wash);
+}
+.login .stack {
+  gap: 13px;
+}
+.login button {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 28px;
+}
+.service {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid var(--line);
+  gap: 12px;
+}
+.service:hover {
+  background: var(--surface);
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.or:before,
+.or:after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+.account label {
+  font-size: 15px;
+}
+.account :is(input:not([type="checkbox"], [type="hidden"]), label:not(.row) select) {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+.account p,
+.account small {
+  font-size: 14.5px;
+  color: var(--muted);
+}
+.account .welcome p {
+  font-size: 17px;
+}
+.account-grid {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  gap: clamp(25px, 5vw, 76px);
+}
+.account-grid nav {
+  margin-top: 4px;
+  gap: 6px;
+}
+.account-grid nav a {
+  gap: 16px;
+  padding: 13px 22px;
+}
+.account-grid nav a[aria-current] {
+  background: var(--selected);
+  color: var(--ink);
+}
+.profile-row {
+  background: var(--wash);
+  border-radius: var(--radius);
+  gap: 24px;
+  padding: clamp(22px, 3vw, 36px);
+  overflow-wrap: anywhere;
+}
+.profile-row .avatar {
+  width: 84px;
+  height: 84px;
+  font-size: 34px;
+  flex: none;
+  margin: 0;
+}
+.profile-row > svg {
+  margin-inline-start: auto;
+  color: var(--rose);
+  opacity: 0.24;
+  transform: rotate(19deg);
+}
+.profile-row h2 {
+  margin: 3px 0 5px;
+}
+.account .line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 54px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.line > :first-child:not(input),
+.line > span {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.account dialog {
+  color: var(--ink);
+  background: var(--paper);
+  border: none;
+  padding: 30px;
+  border-radius: 28px;
+  width: min(90%, 460px);
+}
+dialog::backdrop {
+  background: #1a111875;
+}
+.account output {
+  color: var(--rose);
+  font-weight: 500;
+}
+.account input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+@media (max-width: 800px) {
+  .account-grid,
+  .login {
+    grid-template-columns: 1fr;
+  }
+  .account-grid nav {
+    display: flex;
+    overflow: auto;
+    gap: 3px;
+  }
+  .account-grid nav a {
+    font-size: 14px;
+    gap: 6px;
+    padding: 10px 15px;
+    white-space: nowrap;
+  }
+  .profile-row {
+    gap: 14px;
+  }
+  .profile-row > svg,
+  .welcome img {
+    display: none;
+  }
+  .profile-row .avatar {
+    width: 58px;
+    height: 58px;
+    font-size: 26px;
+  }
+  .login {
+    margin: 0 auto;
+    max-width: 490px;
+  }
+  .login h1 {
+    font-size: 38px;
+    margin: 15px 0 8px;
+  }
+  .account .welcome p {
+    font-size: 15px;
+  }
+  .account-grid > section,
+  .account-grid .stack {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account .line span {
+    overflow-wrap: anywhere;
+  }
+}

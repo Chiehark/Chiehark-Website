@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 270"><defs><path id="ck-petal" d="M0 0C-18-9-25-38-7-43Q0-45 6-40C23-37 20-10 0 0Z"/>
+      <g id="ck-bloom">
+        <use href="#ck-petal"/><use href="#ck-petal" transform="rotate(72)"/><use href="#ck-petal" transform="rotate(144)"/><use href="#ck-petal" transform="rotate(216)"/><use href="#ck-petal" transform="rotate(288)"/>
+        <circle r="10.5" fill="#ffcf89"/>
+      </g>
+      <path id="ck-spark" d="M0-15Q1-1 12 0Q1 1 0 15Q-1 1-12 0Q-1-1 0-15Z"/></defs>
+        <path d="M-4 184C76 219 60 90 23 113C-2 133 36 182 111 159S215 13 347 74S432 132 480 30" stroke="#d47999" fill="none" stroke-width="2.4" stroke-dasharray="6 6" stroke-linecap="round"/>
+        <g transform="translate(193 144) rotate(-10)" stroke-linecap="round" stroke-linejoin="round" stroke="#562f40" stroke-width="2.3">
+          <path fill="#e897ae" stroke="none" d="M-117-34L0-102L124-35V85Q121 96 111 96H-108Q-117 94-117 85Z" transform="translate(3 7)"/>
+          <path fill="#ee99b3" d="M-119-39L-11-110Q0-117 12-111L119-39V74H-119Z"/>
+          <g transform="rotate(16 0 10)">
+            <rect x="-91" y="-94" width="181" height="152" rx="8" fill="#fffcf8"/>
+            <path d="M-64-63H-29M-64-42H24M-64-28H45M-64-14H15" fill="none" stroke="#ac7883" stroke-width="3.5"/>
+            <rect x="43" y="-82" width="32" height="36" rx="2" fill="#ffdae4" stroke="#cd6687" stroke-width="2" stroke-dasharray="2 3"/>
+            <use href="#ck-bloom" fill="#e97698" stroke="none" transform="translate(59 -64) scale(.28)"/>
+          </g>
+          <path d="M-119-39L1 31L119-39V79Q119 87 111 87H-111Q-119 87-119 79Z" fill="#ffc7d6"/>
+          <path d="M-116 83L-12 10Q0 1 14 10L116 83Q113 87 108 87H-109Q-116 87-116 83Z" fill="#ffdae4"/>
+          <g transform="translate(0 15) rotate(13)">
+            <path d="M-6 5Q-25 28-42 32L-33 38L-36 48Q-10 39 2 12Q17 38 37 43L34 32L43 24Q20 21 7 4" fill="#d85078"/>
+            <path d="M-5-5Q-49-48-54-19Q-63 19-45 20Q-25 21-4 7H5Q49 32 51 12Q55-11 48-24Q41-40 4-4Z" fill="#f681a4"/>
+            <path d="M-27-7L-8-1L-25 2M25-9L6 0L26 3" fill="none" stroke-width="1.9"/>
+            <rect x="-10" y="-11" width="19" height="24" rx="7" fill="#ffadc0"/>
+          </g>
+        </g>
+        <use href="#ck-bloom" fill="#fffdfa" stroke="#71374a" stroke-width="2.4" transform="translate(298 66) rotate(22) scale(.85)"/>
+        <use href="#ck-bloom" fill="#fffdfa" stroke="#71374a" stroke-width="3" transform="translate(67 221) rotate(-28) scale(.55)"/>
+        <use href="#ck-spark" fill="#db618a" transform="translate(52 66) scale(1.15)"/>
+        <use href="#ck-spark" fill="#f89eb6" transform="translate(363 147) scale(1.3)"/>
+        <use href="#ck-spark" fill="#d4658a" transform="translate(310 232) scale(.82)"/>
+      </svg>

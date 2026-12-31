@@ -1,0 +1,436 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import { viewer, providers } from "../../server/auth";
+import { language } from "../../server/posts";
+import { roleName, roles } from "../../server/policy";
+import { rows } from "../../server/db";
+import { impact } from "../../server/lifecycle";
+import "../../styles/account.css";
+const me = await viewer(Astro.request);
+const params = Astro.url.searchParams;
+const lang = language(params.get("lang") || me?.lang || Astro.cookies.get("lang")?.value);
+const zh = lang === "zh";
+const t = (a: string, b: string) => (zh ? a : b);
+const tabs = [
+  ["profile", "person", t("个人信息", "Personal info")],
+  ["security", "shield", t("登录与安全", "Sign-in & security")],
+  ["privacy", "lock", t("数据与隐私", "Data & privacy")],
+  ...(me?.role === 50 ? [["members", "group", t("成员与邀请", "Members & invitations")]] : []),
+];
+const [tab, , heading] = tabs.find(([id]) => params.get("tab") === id) || tabs[0];
+const available = Object.keys(providers());
+const next = params.get("next") || "";
+const returnTo =
+  next === "dashboard"
+    ? "/_emdash/admin/"
+    : /^\/(zh|en)\/posts\/[\w%-]+$/.test(next)
+      ? next
+      : "/account?lang=" + lang;
+const identity = me && (me.name || me.email.split("@")[0]);
+const title = me ? heading : t("登录", "Sign in");
+const security = me && tab === "security";
+const members = me && tab === "members";
+const [sessions, keys, linked, users, invites] = await Promise.all([
+  security
+    ? rows<{ id: string; userAgent: string; createdAt: string }>(
+        "SELECT id,userAgent,createdAt FROM session WHERE userId=? AND datetime(expiresAt)>datetime('now') ORDER BY createdAt DESC",
+        me.id,
+      )
+    : [],
+  security
+    ? rows<{ id: string; name: string }>("SELECT id,name FROM passkey WHERE userId=?", me.id)
+    : [],
+  security
+    ? rows<{ id: string; providerId: string }>(
+        "SELECT id,providerId FROM account WHERE userId=?",
+        me.id,
+      )
+    : [],
+  members
+    ? rows<{ id: string; name: string; email: string; role: number; disabled: number }>(
+        "SELECT u.id,u.name,u.email,u.role,u.disabled FROM users u JOIN user a ON u.id=a.id ORDER BY u.role DESC,u.email",
+      )
+    : [],
+  members
+    ? rows<{ email: string; role: number }>(
+        "SELECT email,role FROM ck_invite WHERE claimed IS NULL AND expires>unixepoch()",
+      )
+    : [],
+]);
+const info = me && tab === "privacy" ? await impact(me.id) : null;
+const social = ["google", "github"];
+const label = (p: string) => (p === "google" ? "Google" : "GitHub");
+const opts = Object.keys(roles).map(Number);
+---
+
+<Base account {title} {lang}>
+  {!me ? (
+    <section class="login panel" data-return={returnTo}>
+      <div class="welcome">
+        <div class="eyebrow">
+          <Icon name="local_florist" />
+          {t("仅限受邀成员", "By invitation")}
+        </div>
+        <h1>{title}</h1>
+        <p>
+          {t(
+            "使用 Chiehark Account 继续访问博客、收藏和创作空间。",
+            "Use your Chiehark Account to access bookmarks and your writing space.",
+          )}
+        </p>
+        <img width="320" height="216" alt="" src="/art/letter.svg" />
+      </div>
+      <div class="stack">
+        <form id="magic" class="stack">
+          <label>
+            {t("受邀邮箱", "Invited email")}
+            <input
+              required
+              type="email"
+              name="email"
+              autocomplete="email webauthn"
+              placeholder="name@example.com"
+            />
+          </label>
+          <button class="action">
+            <Icon name="mail" size={19} />
+            {t("发送登录链接", "Send sign-in link")}
+          </button>
+        </form>
+        <div class="or">{t("或", "or")}</div>
+        <button class="tonal" data-sign-key>
+          <Icon name="fingerprint" />
+          {t("使用通行密钥", "Use a passkey")}
+        </button>
+        {social.map((p) => (
+          <button data-provider={p} class="service" disabled={!available.includes(p)}>
+            <Icon name={p === "google" ? "account_circle" : "vpn_key"} />
+            {label(p)}
+            {!available.includes(p) && <small>{t("未配置", "Not configured")}</small>}
+          </button>
+        ))}
+        <p role="status" class="status">
+          {params.has("error")
+            ? t(
+                "登录失败，请检查邀请和链接的有效期。",
+                "Sign-in failed. Check the invitation and link expiry.",
+              )
+            : t(
+                "邮件链接仅可使用一次，15 分钟内有效。",
+                "Email links are single-use and expire in 15 minutes.",
+              )}
+        </p>
+      </div>
+    </section>
+  ) : (
+    <div class="account-grid">
+      <nav class="stack">
+        {tabs.map(([key, icon, name]) => (
+          <a
+            class="row"
+            href={"/account?lang=" + lang + "&tab=" + key}
+            aria-current={key === tab ? "page" : undefined}
+          >
+            <Icon name={icon} size={22} />
+            {name}
+          </a>
+        ))}
+      </nav>
+      <section class="stack">
+        <h1>{heading}</h1>
+        {tab === "profile" && (
+          <>
+            <div class="profile-row row">
+              <div class="avatar">
+                {me.image ? (
+                  <img src={me.image} alt="" referrerpolicy="no-referrer" />
+                ) : (
+                  identity?.[0]?.toUpperCase()
+                )}
+              </div>
+              <div>
+                <div class="eyebrow">{roleName(me.role, zh)}</div>
+                <h2>{identity}</h2>
+                <p>{me.email}</p>
+              </div>
+              <Icon name="local_florist" size={94} />
+            </div>
+            <form class="panel stack" data-op="profile">
+              <h3>{t("基本信息", "Basic info")}</h3>
+              <label>
+                {t("显示名称", "Display name")}
+                <input required name="name" value={identity} maxlength="50" autocomplete="name" />
+              </label>
+              <label>
+                {t("头像网址 · 可选", "Profile image URL · Optional")}
+                <input
+                  type="url"
+                  pattern="https://.*"
+                  name="image"
+                  value={me.image || ""}
+                  placeholder="https://…"
+                />
+              </label>
+              <button class="action">{t("保存更改", "Save changes")}</button>
+            </form>
+            <form class="panel stack" data-op="preference">
+              <h3>{t("使用偏好", "Your preferences")}</h3>
+              <label class="row spread">
+                <span>
+                  <Icon name="language" size={21} /> {t("界面语言", "Language")}
+                </span>
+                <select name="lang">
+                  <option value="zh" selected={zh}>
+                    简体中文
+                  </option>
+                  <option value="en" selected={!zh}>
+                    English
+                  </option>
+                </select>
+              </label>
+              <label class="row spread">
+                <span>
+                  <Icon name="contrast" size={21} /> {t("外观", "Appearance")}
+                </span>
+                <select name="theme">
+                  {["system", "light", "dark"].map((v, i) => (
+                    <option
+                      value={v}
+                      selected={v === (me.theme || Astro.cookies.get("theme")?.value || "system")}
+                    >
+                      {(zh ? ["跟随系统", "浅色", "深色"] : ["System", "Light", "Dark"])[i]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                {t(
+                  "偏好适用于博客、账号中心和仪表板。",
+                  "These preferences apply to Blog, Account and Dashboard.",
+                )}
+              </p>
+              <button class="tonal">{t("保存偏好", "Save preferences")}</button>
+            </form>
+          </>
+        )}
+        {security && (
+          <>
+            <div class="panel stack">
+              <h3>{t("登录方式", "Sign-in methods")}</h3>
+              <div class="line">
+                <span>
+                  <Icon name="mail" /> {me.email}
+                </span>
+                <small>{t("一次性邮件链接", "Email link")}</small>
+              </div>
+              {keys.map((k) => (
+                <form class="line" data-op="passkey">
+                  <span>
+                    <Icon name="key" /> {k.name || t("通行密钥", "Passkey")}
+                  </span>
+                  <input type="hidden" name="id" value={k.id} />
+                  <button class="text">{t("移除", "Remove")}</button>
+                </form>
+              ))}
+              <button class="tonal" data-add-key>
+                <Icon name="add" />
+                {t("添加通行密钥", "Add passkey")}
+              </button>
+              {social.map((p) => {
+                const binding = linked.find((l) => l.providerId === p);
+                return (
+                  <form class="line" data-op={binding ? "unlink" : "link"}>
+                    <span>{label(p)}</span>
+                    <input
+                      type="hidden"
+                      name={binding ? "id" : "provider"}
+                      value={binding?.id || p}
+                    />
+                    <button disabled={!binding && !available.includes(p)} class="text">
+                      {binding
+                        ? t("解除关联", "Unlink")
+                        : available.includes(p)
+                          ? t("关联", "Link")
+                          : t("未配置", "Not configured")}
+                    </button>
+                  </form>
+                );
+              })}
+            </div>
+            <form class="panel stack" data-op="email">
+              <h3>{t("更改邮箱", "Change email")}</h3>
+              <label>
+                {t("新邮箱", "New email")}
+                <input name="email" type="email" required />
+              </label>
+              <p>
+                {t(
+                  "需要验证两个邮箱。更改后，其他设备会退出登录。",
+                  "Verify both addresses. This signs out all other devices.",
+                )}
+              </p>
+              <button class="tonal">{t("验证并更改", "Verify and change")}</button>
+            </form>
+            <div class="panel stack">
+              <h3>{t("你的设备", "Your devices")}</h3>
+              {sessions.map((s) => (
+                <form data-op="revoke" class="line">
+                  <div>
+                    <strong>
+                      {s.userAgent?.match(
+                        /(iPhone|iPad|Android|Macintosh|Windows|Linux|ChromeOS)/,
+                      )?.[0] || t("浏览器", "Browser")}{" "}
+                      {s.id === me.sessionId ? t("· 当前设备", "· This device") : ""}
+                    </strong>
+                    <p>
+                      {s.createdAt?.slice(0, 10)} ·{" "}
+                      {s.userAgent?.match(/(Firefox|Chrome|Safari|Edge|curl)/)?.[0] || "Web"}
+                    </p>
+                  </div>
+                  <input type="hidden" name="id" value={s.id} />
+                  <button class="text">{t("退出", "Sign out")}</button>
+                </form>
+              ))}
+            </div>
+          </>
+        )}
+        {info && (
+          <>
+            <form class="panel stack" data-op="export">
+              <h3>{t("导出个人数据", "Export your data")}</h3>
+              <p>
+                {t(
+                  "包含个人资料、稿件、版本、评论、收藏及媒体清单。",
+                  "Includes your profile, writing, versions, comments, bookmarks and media inventory.",
+                )}
+              </p>
+              <button class="tonal">
+                <Icon name="download" />
+                {t("下载 JSON", "Download JSON")}
+              </button>
+            </form>
+            <form class="panel stack" data-op="delete">
+              <h3>{t("注销账号", "Delete account")}</h3>
+              <p>
+                {t(
+                  "注销后将删除登录方式、收藏、个人资料和未发布草稿。已发布内容可分别选择匿名保留或移除。",
+                  "Deletion removes sign-in methods, bookmarks, personal info and drafts. You can keep published work anonymously or remove it.",
+                )}
+              </p>
+              <input type="hidden" name="snapshot" value={info.snapshot} />
+              {[
+                [t("文章和页面", "Posts and pages"), info.posts + info.pages, "keepPosts"],
+                [t("评论", "Comments"), info.comments, "keepComments"],
+              ].map(([label, count, key]) => (
+                <label class="row spread">
+                  {label} · {count}
+                  <select name={String(key)}>
+                    <option value="yes">{t("匿名保留", "Keep anonymously")}</option>
+                    <option value="no">{t("移除", "Remove")}</option>
+                  </select>
+                </label>
+              ))}
+              <output aria-live="polite"></output>
+              <label>
+                <input type="checkbox" required />{" "}
+                {t(
+                  "我已核对影响范围，了解此操作不可恢复。",
+                  "I have reviewed these choices and understand deletion is permanent.",
+                )}
+              </label>
+              <button class="action">{t("验证并注销", "Verify and delete")}</button>
+            </form>
+          </>
+        )}
+        {members && (
+          <>
+            <form class="panel stack" data-op="invite">
+              <h3>{t("邀请成员", "Invite a member")}</h3>
+              <label>
+                {t("邮箱", "Email")}
+                <input name="email" type="email" required />
+              </label>
+              <label>
+                {t("成员角色", "Role")}
+                <select name="role">
+                  {opts.map((n) => (
+                    <option value={n}>{roleName(n, zh)}</option>
+                  ))}
+                </select>
+              </label>
+              <button class="action">
+                <Icon name="send" size={18} />
+                {t("发送邀请", "Send invitation")}
+              </button>
+            </form>
+            {invites.length > 0 && (
+              <div class="panel stack">
+                <h3>{t("等待接受", "Pending invitations")}</h3>
+                {invites.map((i) => (
+                  <form data-op="cancelInvite" class="line">
+                    <span>
+                      {i.email} · {roleName(i.role, zh)}
+                    </span>
+                    <input type="hidden" name="email" value={i.email} />
+                    <button class="text">{t("撤销", "Revoke")}</button>
+                  </form>
+                ))}
+              </div>
+            )}
+            <div class="panel stack">
+              <h3>{t("成员", "Members")}</h3>
+              {users.map((u) => (
+                <form class="line" data-op="member">
+                  <input type="hidden" name="id" value={u.id} />
+                  <span>{u.name || u.email}</span>
+                  <select name="role" aria-label={t("角色", "Role")}>
+                    {opts.map((n) => (
+                      <option value={n} selected={n === u.role}>
+                        {roleName(n, zh)}
+                      </option>
+                    ))}
+                  </select>
+                  <label>
+                    <input type="checkbox" name="disabled" checked={!!u.disabled} />{" "}
+                    {t("停用", "Disable")}
+                  </label>
+                  <button class="text">{t("更新", "Update")}</button>
+                </form>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+    </div>
+  )}
+  <dialog id="verify">
+    <form method="dialog" class="stack">
+      <h3>{t("再次验证身份", "Verify your identity")}</h3>
+      <p>
+        {t(
+          "输入发到当前邮箱的验证码。验证码仅用于此次操作，5 分钟内有效。",
+          "Enter the code sent to your current email. It is valid for this action for five minutes.",
+        )}
+      </p>
+      <label>
+        {t("当前邮箱验证码", "Current email code")}
+        <input name="code" required autocomplete="one-time-code" maxlength="16" />
+      </label>
+      <label id="new-code">
+        {t("新邮箱验证码", "New email code")}
+        <input name="newCode" maxlength="16" />
+      </label>
+      <div class="row">
+        <button class="action" value="confirm">
+          {t("确认", "Confirm")}
+        </button>
+        <button class="text" value="cancel" formnovalidate>
+          {t("取消", "Cancel")}
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../../utils/account.ts"></script>
+</Base>

@@ -1,0 +1,99 @@
+.reader {
+  width: min(100%, 756px);
+  margin: auto;
+}
+.reader h1 {
+  margin: 32px 0 18px;
+}
+.reader figure {
+  margin: 34px 0 40px;
+  border-radius: 26px;
+  background: var(--wash);
+  overflow: hidden;
+}
+.reader figure img {
+  width: 100%;
+  max-height: 390px;
+  object-fit: cover;
+}
+.reader figure .letter {
+  height: 310px;
+  object-fit: contain;
+}
+.prose {
+  font-size: clamp(17px, 1.6vw, 19px);
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+}
+.prose p {
+  color: var(--ink);
+}
+.prose > * + * {
+  margin-top: 1.35em;
+}
+.prose a,
+.notice a {
+  color: var(--rose);
+  text-decoration: underline;
+}
+.prose pre {
+  background: var(--surface);
+  padding: 18px;
+  border-radius: 16px;
+  overflow: auto;
+}
+.prose blockquote {
+  border-inline-start: 4px solid var(--rose);
+  padding-left: 18px;
+  margin-inline: 0;
+}
+.prose img {
+  height: auto;
+  border-radius: 20px;
+}
+.prose iframe,
+.prose video {
+  max-width: 100%;
+}
+.prose table {
+  overflow-x: auto;
+  display: block;
+}
+.notice {
+  padding: 14px 20px;
+  background: var(--surface);
+  border-radius: 16px;
+  margin-top: 22px;
+}
+.discussion {
+  margin-top: 52px;
+  padding-top: 34px;
+  border-top: 1px solid var(--line);
+}
+.discussion h2,
+.discussion form {
+  margin-bottom: 26px;
+}
+.comment {
+  margin: 18px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+.comment p {
+  white-space: pre-wrap;
+  color: var(--ink);
+  margin-top: 8px;
+}
+.comment small {
+  color: var(--muted);
+}
+.comment .row:last-child {
+  margin-left: -14px;
+}
+.reply {
+  margin-left: 24px;
+}
+#save[aria-pressed="true"] svg:nth-child(2),
+#save[aria-pressed="false"] svg:first-child {
+  display: none;
+}

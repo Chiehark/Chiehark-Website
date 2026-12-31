@@ -1,0 +1,30 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run verify
+      - run: npm run build
+      - run: npm run count
+      - run: npx playwright install --with-deps chromium
+      - run: npm run local:preview
+      - run: npm run integration
+      - run: npm run e2e
+      - if: always()
+        run: npx astro preview stop

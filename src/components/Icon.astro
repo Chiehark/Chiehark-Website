@@ -1,0 +1,13 @@
+---
+import symbols from "./symbols.json";
+const { name, size = 22 } = Astro.props;
+---
+
+<svg
+  aria-hidden="true"
+  width={size}
+  height={size}
+  viewBox="0 -960 960 960"
+  fill="currentColor"
+  set:html={symbols[name as keyof typeof symbols] || ""}
+/>

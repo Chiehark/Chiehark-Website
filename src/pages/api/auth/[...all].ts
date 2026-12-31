@@ -1,0 +1,32 @@
+import type { APIRoute } from "astro";
+import { auth, viewer } from "../../../server/auth";
+import { deny, sameSite, settings } from "../../../server/db";
+const open = new Set([
+  "sign-in/magic-link",
+  "magic-link/verify",
+  "sign-in/social",
+  "callback/google",
+  "callback/github",
+  "get-session",
+  "passkey/generate-authenticate-options",
+  "passkey/verify-authentication",
+  "sign-out",
+]);
+const enrolled = new Set([
+  "passkey/generate-register-options",
+  "passkey/verify-registration",
+  "passkey/list-user-passkeys",
+  "list-accounts",
+  "list-sessions",
+]);
+export const ALL: APIRoute = async ({ params, request, url }) => {
+  if (
+    url.origin !== settings.BETTER_AUTH_URL ||
+    !["GET", "POST"].includes(request.method) ||
+    (request.method === "POST" && !sameSite(request))
+  )
+    return deny();
+  const path = params.all || "";
+  if (!open.has(path) && (!enrolled.has(path) || !(await viewer(request)))) return deny();
+  return auth().handler(request);
+};

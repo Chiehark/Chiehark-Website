@@ -1,0 +1,267 @@
+---
+import { PortableText } from "emdash/ui";
+import Base from "../../../layouts/Base.astro";
+import Icon from "../../../components/Icon.astro";
+import { article, language, meta, cover, link, type Post } from "../../../server/posts";
+import { sql, rows } from "../../../server/db";
+import { viewer } from "../../../server/auth";
+import "../../../styles/reader.css";
+const lang = language(Astro.params.lang),
+  zh = lang === "zh";
+const slug = Astro.params.slug || "";
+const me = await viewer(Astro.request);
+const preview = Astro.url.searchParams.has("_preview");
+if (preview) Astro.response.headers.set("X-Robots-Tag", "noindex");
+const post = preview
+  ? me && me.role >= 20
+    ? await sql(
+        `SELECT p.id,p.slug,p.locale,p.updated_at date, p.topic,p.featured_image image,p.author_id,
+ coalesce(json_extract(r.data,'$.title'),p.title) title,coalesce(json_extract(r.data,'$.excerpt'),p.excerpt) excerpt,
+ coalesce(json_extract(r.data,'$.content'),p.content,'[]') content FROM ec_posts p LEFT JOIN revisions r ON r.id=p.draft_revision_id
+ WHERE (p.slug=? OR p.id=?) AND (p.author_id=? OR ?>=40) AND p.deleted_at IS NULL ORDER BY (p.locale=?) DESC LIMIT 1`,
+        slug,
+        slug,
+        me.id,
+        me.role,
+        lang,
+      ).first<Post>()
+    : null
+  : await article(lang, slug);
+if (!post || lang !== Astro.params.lang) return Astro.rewrite("/404");
+const id = post.article;
+const [saved, comments] = await Promise.all([
+  me && !preview
+    ? sql("SELECT 1 FROM ck_saved WHERE user_id=? AND article=?", me.id, id).first()
+    : null,
+  preview
+    ? []
+    : rows<{
+        id: string;
+        parent_id: string;
+        author_name: string;
+        author_user_id: string;
+        body: string;
+        created_at: string;
+      }>(
+        "SELECT id,parent_id,author_name,author_user_id,body,created_at FROM _emdash_comments WHERE collection='posts' AND content_id=? AND status='approved' ORDER BY created_at,rowid",
+        id,
+      ),
+]);
+const source = post.locale !== lang && !post.machine;
+const login = "/account?lang=" + lang + "&next=" + encodeURIComponent(Astro.url.pathname);
+---
+
+<Base
+  {lang}
+  title={post.title}
+  description={post.excerpt}
+  canonical={!preview ? new URL(link(lang, post), Astro.url).href : undefined}
+>
+  <article class="reader">
+    <div class="row spread">
+      <a class="eyebrow" href={"/" + lang + "/articles"}>
+        <Icon name="arrow_back" size={20} />
+        {zh ? "全部文章" : "All articles"}
+      </a>
+      {!preview &&
+        (me ? (
+          <button id="save" class="tonal" aria-pressed={!!saved} data-article={id}>
+            <Icon name="bookmark_filled" size={19} />
+            <Icon name="bookmark" size={19} />
+            <span>{saved ? (zh ? "已收藏" : "Saved") : zh ? "收藏" : "Save"}</span>
+          </button>
+        ) : (
+          <a href={login} class="tonal">
+            <Icon name="bookmark" size={18} />
+            {zh ? "登录收藏" : "Sign in to save"}
+          </a>
+        ))}
+    </div>
+    {(preview || source || !!post.machine) && (
+      <div class="notice">
+        {preview ? (
+          zh ? (
+            "私人预览"
+          ) : (
+            "Private preview"
+          )
+        ) : source ? (
+          zh ? (
+            "译文尚未就绪，当前显示原文。"
+          ) : (
+            "Showing the original while the translation is unavailable."
+          )
+        ) : (
+          <>
+            {zh ? "机器翻译 · " : "Machine translation · "}
+            <a href={link(post.locale, post)}>{zh ? "查看原文" : "Read original"}</a>
+          </>
+        )}
+      </div>
+    )}
+    <h1>{post.title}</h1>
+    <div class="info">
+      <strong>{post.topic}</strong>
+      {post.name && <span>{post.name}</span>}
+      {meta(post, lang)}
+    </div>
+    <figure>
+      <img src={cover(post)} alt="" class:list={{ letter: post.slug === "letter" }} />
+    </figure>
+    <div class="prose" lang={source ? post.locale : lang}>
+      <PortableText value={JSON.parse(post.content)} />
+    </div>
+  </article>
+  {!preview && (
+    <section class="discussion reader" id="comments">
+      <h2>
+        {zh ? "评论" : "Comments"} · {comments.length}
+      </h2>
+      {me ? (
+        <form class="stack" data-article={id}>
+          <div class="row" id="respond" hidden>
+            <span></span>
+            <button type="button" class="text">
+              {zh ? "取消回复" : "Cancel reply"}
+            </button>
+          </div>
+          <textarea
+            required
+            name="body"
+            aria-label={zh ? "发表评论" : "Add a comment"}
+            maxlength="3000"
+            rows="3"
+            placeholder={zh ? "分享你的想法…" : "Share a thought…"}
+          ></textarea>
+          <button class="action">
+            {zh ? "发表评论" : "Post comment"}
+            <Icon name="send" size={18} />
+          </button>
+        </form>
+      ) : (
+        <a href={login} class="action">
+          {zh ? "登录后评论" : "Sign in to comment"}
+        </a>
+      )}
+      {comments.map((c) => (
+        <article
+          class:list={["comment", { reply: c.parent_id }]}
+          id={"comment-" + c.id}
+          data-id={c.id}
+          data-author={c.author_name}
+        >
+          <div class="row">
+            <strong>{c.author_name}</strong>
+            <small>{c.created_at.slice(0, 10)}</small>
+          </div>
+          {c.parent_id && (
+            <small>
+              ↳{" "}
+              {comments.find((parent) => parent.id === c.parent_id)?.author_name ||
+                (zh ? "原评论已移除" : "Comment removed")}
+            </small>
+          )}
+          <p>{c.body}</p>
+          <p hidden class="notice"></p>
+          {me && (
+            <div class="row">
+              <button class="text" data-reply>
+                {zh ? "回复" : "Reply"}
+              </button>
+              <button class="text" data-translate>
+                {zh ? "翻译" : "Translate"}
+              </button>
+              {(me.id === c.author_user_id || me.role >= 40) && (
+                <button class="text" data-remove>
+                  {zh ? "移除" : "Remove"}
+                </button>
+              )}
+            </div>
+          )}
+        </article>
+      ))}
+    </section>
+  )}
+</Base>
+<script>
+  import { request, toast } from "../../../utils/client";
+  const zh = document.documentElement.lang !== "en";
+  const save = document.querySelector<HTMLButtonElement>("#save");
+  if (save)
+    save.onclick = async () => {
+      const saved = save.getAttribute("aria-pressed") !== "true";
+      save.disabled = true;
+      try {
+        await request("save", { article: save.dataset.article, saved });
+        save.setAttribute("aria-pressed", String(saved));
+        save.querySelector("span")!.textContent = saved
+          ? zh
+            ? "已收藏"
+            : "Saved"
+          : zh
+            ? "收藏"
+            : "Save";
+      } catch (e) {
+        toast((e as Error).message);
+      } finally {
+        save.disabled = false;
+      }
+    };
+  const form = document.querySelector<HTMLFormElement>(".discussion form");
+  if (form) {
+    const reply = form.querySelector<HTMLElement>("#respond")!;
+    let parent: string | null = null;
+    reply.querySelector("button")!.onclick = () => {
+      reply.hidden = true;
+      parent = null;
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const button = form.querySelector<HTMLButtonElement>(".action")!;
+      button.disabled = true;
+      try {
+        await request("comment", {
+          article: form.dataset.article,
+          body: form.querySelector("textarea")!.value,
+          parent,
+        });
+        location.hash = "comments";
+        location.reload();
+      } catch (e) {
+        toast((e as Error).message);
+        button.disabled = false;
+      }
+    };
+    document.querySelectorAll<HTMLElement>(".comment").forEach(
+      (box) =>
+        (box.onclick = async (e) => {
+          const el = (e.target as HTMLElement).closest("button");
+          if (!el) return;
+          const id = box.dataset.id;
+          try {
+            if (el.hasAttribute("data-reply")) {
+              parent = id!;
+              reply.hidden = false;
+              reply.querySelector("span")!.textContent =
+                (zh ? "回复 " : "Replying to ") + box.dataset.author;
+              form.querySelector("textarea")!.focus();
+            } else if (el.hasAttribute("data-translate")) {
+              const p = box.querySelector<HTMLElement>(".notice")!;
+              el.disabled = true;
+              p.textContent =
+                (zh ? "机器翻译 · " : "Machine translation · ") +
+                (await request("translate", { id, lang: zh ? "zh" : "en" })).translated;
+              p.hidden = false;
+            } else if (confirm(zh ? "确认移除这条评论？" : "Remove this comment?")) {
+              await request("remove", { id });
+              location.reload();
+            }
+          } catch (e) {
+            toast((e as Error).message);
+          } finally {
+            el.disabled = false;
+          }
+        }),
+    );
+  }
+</script>

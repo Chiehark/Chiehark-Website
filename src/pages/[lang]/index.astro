@@ -1,0 +1,50 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import PostCard from "../../components/PostCard.astro";
+import { home, link, meta, cover, language } from "../../server/posts";
+const lang = language(Astro.params.lang),
+  zh = lang === "zh";
+if (lang !== Astro.params.lang) return Astro.rewrite("/404");
+const entries = await home(lang);
+const lead = entries[0]?.featured ? entries.shift() : null;
+const recent = entries.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+---
+
+<Base title="Chiehark Blog" lang={lang}>
+  {lead && (
+    <a class="lead" href={link(lang, lead)}>
+      <div class="copy">
+        <div class="eyebrow">
+          <Icon name="star_shine" size={21} />
+          {zh ? "精选文章" : "Featured"}
+        </div>
+        <h1>{lead.title}</h1>
+        <p>{lead.excerpt}</p>
+        <div class="info">{meta(lead, lang)}</div>
+      </div>
+      <img
+        fetchpriority="high"
+        src={cover(lead)}
+        width="400"
+        height="270"
+        alt=""
+        class:list={["leadart", { illustration: lead.slug === "letter" && !lead.image }]}
+      />
+    </a>
+  )}
+  <div class="row spread heading">
+    <h2>{zh ? "最新文章" : "Latest articles"}</h2>
+    <a class="text" href={"/" + lang + "/articles"}>
+      {zh ? "全部文章" : "All articles"} <Icon name="arrow_forward" size={20} />
+    </a>
+  </div>
+  <div class="grid">
+    {recent.map((post) => (
+      <PostCard {lang} {post} />
+    ))}
+  </div>
+  {!entries.length && !lead && (
+    <p>{zh ? "第一篇文章正在准备中。" : "The first post is on its way."}</p>
+  )}
+</Base>

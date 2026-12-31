@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160"><defs><path id="ck-petal" d="M0 0C-18-9-25-38-7-43Q0-45 6-40C23-37 20-10 0 0Z"/>
+      <g id="ck-bloom">
+        <use href="#ck-petal"/><use href="#ck-petal" transform="rotate(72)"/><use href="#ck-petal" transform="rotate(144)"/><use href="#ck-petal" transform="rotate(216)"/><use href="#ck-petal" transform="rotate(288)"/>
+        <circle r="10.5" fill="#ffcf89"/>
+      </g>
+      <path id="ck-spark" d="M0-15Q1-1 12 0Q1 1 0 15Q-1 1-12 0Q-1-1 0-15Z"/></defs>
+        <rect width="320" height="160" fill="#292532"/>
+        <path d="M173 17A59 59 0 1 0 220 101A60 60 0 0 1 173 17" fill="#ffebdf"/>
+        <g fill="#fac4dc"><use href="#ck-spark" x="55" y="80"/><use href="#ck-spark" x="210" y="40"/><use href="#ck-spark" x="251" y="91"/></g>
+        <g fill="#fbe9ed"><circle cx="86" cy="35" r="3"/><circle cx="201" cy="76" r="2.4"/><circle cx="264" cy="23" r="2.1"/><circle cx="126" cy="13" r="1.8"/><circle cx="290" cy="66" r="2"/></g>
+        <path d="M0 96Q52 92 69 120Q103 97 127 137Q167 129 190 160H0Z" fill="#ab7994"/>
+        <path d="M116 160Q140 138 198 141Q217 106 260 123Q278 88 320 106V160Z" fill="#e2a9ba"/>
+      </svg>

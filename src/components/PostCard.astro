@@ -1,0 +1,17 @@
+---
+import { link, meta, cover, type Post, type Lang } from "../server/posts";
+const { post, lang } = Astro.props as { post: Post; lang: Lang };
+---
+
+<a class="post" href={link(lang, post)}>
+  <div class="thumb">
+    <img src={cover(post)} alt="" loading="lazy" width="320" height="160" />
+  </div>
+  <div class="card-copy">
+    <div class="info">
+      {post.topic && <strong>{post.topic}</strong>} {meta(post, lang)}
+    </div>
+    <h3>{post.title}</h3>
+    <p>{post.excerpt}</p>
+  </div>
+</a>

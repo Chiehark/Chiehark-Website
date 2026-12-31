@@ -1,0 +1,7 @@
+---
+import { language } from "../../server/posts";
+const lang = language(Astro.url.searchParams.get("locale") || Astro.cookies.get("lang")?.value);
+return Astro.redirect(
+  "/" + lang + "/posts/" + encodeURIComponent(Astro.params.slug!) + Astro.url.search,
+);
+---

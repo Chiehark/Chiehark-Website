@@ -1,0 +1,44 @@
+---
+import { sql } from "../../server/db";
+import Base from "../../layouts/Base.astro";
+import { roleName } from "../../server/policy";
+import { language } from "../../server/posts";
+const key = Astro.url.searchParams.get("key") || "";
+const invitation = await sql(
+  "SELECT role FROM ck_invite WHERE nonce=? AND claimed IS NULL AND expires>unixepoch()",
+  key,
+).first<{ role: number }>();
+const lang = language(Astro.url.searchParams.get("lang")),
+  zh = lang === "zh";
+---
+
+<Base title={zh ? "加入邀请" : "Invitation"} account {lang}>
+  <section class="panel stack">
+    <h1>
+      {invitation
+        ? zh
+          ? "加入 Chiehark"
+          : "Join Chiehark"
+        : zh
+          ? "邀请已失效"
+          : "Invitation unavailable"}
+    </h1>
+    {invitation ? (
+      <p>
+        {roleName(invitation.role, zh)} ·{" "}
+        {zh
+          ? "请用收到邀请的邮箱验证身份。"
+          : "Verify the email address that received the invitation."}
+      </p>
+    ) : (
+      <p>
+        {zh
+          ? "邀请已被使用、撤销或过期。"
+          : "This invitation has already been used, revoked or has expired."}
+      </p>
+    )}
+    <a class="action" href={"/account?lang=" + lang}>
+      {zh ? "前往登录" : "Continue to sign in"}
+    </a>
+  </section>
+</Base>

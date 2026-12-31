@@ -1,0 +1,115 @@
+import { test, expect } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
+import { login, origin } from "../local.mjs";
+
+test("featured only once, filters survive language switch, theme survives reload", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/zh/");
+  await expect(page.locator("h1")).toHaveText("写给读者的第一封信");
+  await expect(page.locator('a[href="/zh/posts/letter"]')).toHaveCount(1);
+  await expect(page.locator(".post")).toHaveCount(3);
+  await page.getByRole("button", { name: "外观" }).click();
+  await page.getByRole("button", { name: "深色" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.locator('nav a[href*="articles"]').click();
+  await page.getByRole("searchbox").fill("花");
+  await page.getByRole("combobox", { name: "主题" }).selectOption("生活");
+  await page.getByRole("combobox", { name: "日期" }).selectOption("2026-12");
+  await page.getByRole("button", { name: "搜索" }).click();
+  await expect(page.locator("h3")).toHaveText("十二月，花开在窗台上");
+  await page.getByLabel("Switch to English").click();
+  await expect(page.getByRole("searchbox")).toHaveValue("花");
+  await expect(page.locator("[name=date]")).toHaveValue("2026-12");
+  await page.getByText("Reset filters").click();
+  await page.locator('a[href="/en/posts/sea"]').click();
+  await expect(page.locator(".prose")).toContainText("The express takes forty minutes");
+  expect(errors).toEqual([]);
+});
+
+test("mobile navigation, reduced motion, contrast and keyboard access", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  for (const url of ["/en/", "/zh/articles", "/en/posts/letter", "/account"]) {
+    await page.goto(url);
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".skip")).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
+    expect(await page.locator("main").evaluate((el) => getComputedStyle(el).animationName)).toBe(
+      "none",
+    );
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(results.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});
+
+test("same session on Account, Blog and EmDash, sign out revokes it", async ({ context, page }) => {
+  const cookie = await login("admin@example.test");
+  const i = cookie.indexOf("=");
+  await context.addCookies([
+    { url: origin, name: cookie.slice(0, i), value: cookie.slice(i + 1), httpOnly: true },
+  ]);
+  await page.goto("/account?lang=zh");
+  await expect(page.locator("h1")).toHaveText("个人信息");
+  await page.goto("/zh/posts/letter");
+  await expect(page.locator("#save")).toBeVisible();
+  await page.goto("/_emdash/admin/");
+  await expect(page.locator("chiehark-tasks")).toContainText("成员与邀请");
+  await expect(page.locator("main")).toContainText("最近活动");
+  await page.locator("chiehark-preferences button").click();
+  await expect(page.locator("chiehark-tasks")).toContainText("Members & invitations");
+  await page.locator("chiehark-preferences button").click();
+  await expect(page.locator("chiehark-tasks")).toContainText("成员与邀请");
+  await page.goto("/zh/");
+  await page.getByRole("button", { name: "账号菜单" }).click();
+  await page.locator("[data-logout]").click();
+  await expect(page.getByRole("link", { name: "登录" })).toBeVisible();
+  expect((await page.request.get("/_emdash/api/dashboard")).status()).toBe(401);
+});
+
+test("verified email can enroll a device and use the passkey after sign-out", async ({
+  context,
+  page,
+}) => {
+  const control = await context.newCDPSession(page);
+  await control.send("WebAuthn.enable");
+  await control.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  const cookie = await login("admin@example.test"),
+    i = cookie.indexOf("=");
+  await context.addCookies([
+    { url: origin, name: cookie.slice(0, i), value: cookie.slice(i + 1), httpOnly: true },
+  ]);
+  await page.goto("/account?lang=zh&tab=security");
+  const registered = page.waitForResponse((r) => r.url().endsWith("/passkey/verify-registration"), {
+    timeout: 14000,
+  });
+  await page.locator("[data-add-key]").click();
+  expect((await registered).status()).toBe(200);
+  await page.waitForLoadState("domcontentloaded");
+  await page.goto("/zh/");
+  await page.getByRole("button", { name: "账号菜单" }).click();
+  await page.locator("[data-logout]").click();
+  await expect(page.getByRole("link", { name: "登录" })).toBeVisible();
+  await page.goto("/account?lang=zh");
+  await page.locator("[data-sign-key]").click();
+  await expect(page.locator("h1")).toHaveText("个人信息", { timeout: 12000 });
+  await control.send("WebAuthn.disable");
+});

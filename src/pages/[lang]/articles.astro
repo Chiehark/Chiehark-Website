@@ -1,0 +1,99 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import PostCard from "../../components/PostCard.astro";
+import { facets, list, language } from "../../server/posts";
+import { viewer } from "../../server/auth";
+const lang = language(Astro.params.lang),
+  zh = lang === "zh";
+if (lang !== Astro.params.lang) return Astro.rewrite("/404");
+const params = Astro.url.searchParams;
+const saved = params.has("saved"),
+  me = await viewer(Astro.request);
+if (saved && !me) return Astro.redirect("/account?lang=" + lang);
+const title = saved ? (zh ? "我的收藏" : "Bookmarks") : zh ? "全部文章" : "All articles";
+const [posts, choices] = await Promise.all([
+  list(lang, params, saved ? me?.id : undefined),
+  facets(lang),
+]);
+const topics = new Set(choices.map((c) => c.topic).filter(Boolean));
+if (params.get("topic")) topics.add(params.get("topic")!);
+const dates = new Set(choices.flatMap((c) => (c.month ? [c.month.slice(0, 4), c.month] : [])));
+const count = posts[0]?.total || 0,
+  page = Math.max(1, parseInt(params.get("page") || "1") || 1);
+function paged(n: number) {
+  const p = new URLSearchParams(params);
+  p.set("page", String(n));
+  return "?" + p;
+}
+---
+
+<Base {lang} {title}>
+  <h1>{title}</h1>
+  <form class="search row" role="search">
+    {saved && <input type="hidden" name="saved" value="1" />}
+    <label class="query row">
+      <Icon name="search" />
+      <input
+        id="q"
+        name="q"
+        maxlength="120"
+        value={params.get("q")}
+        type="search"
+        placeholder={zh ? "搜索标题、摘要和正文" : "Search articles"}
+        aria-label={zh ? "关键词" : "Keywords"}
+      />
+    </label>
+    <select name="topic" aria-label={zh ? "主题" : "Topic"}>
+      <option value="">{zh ? "所有主题" : "All topics"}</option>
+      {Array.from(topics).map((t) => (
+        <option selected={t === params.get("topic")}>{t}</option>
+      ))}
+    </select>
+    <select name="date" aria-label={zh ? "日期" : "Date"}>
+      <option value="">{zh ? "所有日期" : "All dates"}</option>
+      {Array.from(dates).map((d) => (
+        <option selected={d === params.get("date")}>{d}</option>
+      ))}
+    </select>
+    <button class="action">{zh ? "搜索" : "Search"}</button>
+  </form>
+  <div class="row spread heading">
+    <p role="status">
+      {zh ? "共 " + count + " 篇文章" : count + (count === 1 ? " article" : " articles")}
+    </p>
+    {["q", "topic", "date", "page"].some((k) => params.get(k)) && (
+      <a class="text" href={Astro.url.pathname + (saved ? "?saved=1" : "")}>
+        {zh ? "清除筛选" : "Reset filters"}
+      </a>
+    )}
+  </div>
+  <div class="grid">
+    {posts.map((post) => (
+      <PostCard {lang} {post} />
+    ))}
+  </div>
+  {!posts.length && (
+    <p>
+      {saved
+        ? zh
+          ? "还没有收藏符合条件的文章。"
+          : "No matching bookmarks."
+        : zh
+          ? "没有找到文章。试试更短的关键词，或清除筛选条件。"
+          : "Try a shorter keyword or clear the filters."}
+    </p>
+  )}
+  <div class="row heading">
+    {page > 1 && (
+      <a class="tonal" href={paged(page - 1)}>
+        {zh ? "上一页" : "Previous"}
+      </a>
+    )}
+    {page * 12 < count && (
+      <a class="tonal" href={paged(page + 1)}>
+        {zh ? "下一页" : "Next"}
+      </a>
+    )}
+  </div>
+</Base>

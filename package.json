@@ -1,0 +1,71 @@
+{
+  "name": "chiehark-website",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "emdash": {
+    "label": "Blog",
+    "seed": "seed/seed.json"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "deploy": "astro build && cf deploy --prebuilt",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "postinstall": "node scripts/integrate.mjs",
+    "predev": "node scripts/local.mjs && node scripts/integrate.mjs",
+    "prebuild": "node scripts/integrate.mjs",
+    "setup": "node scripts/setup.mjs",
+    "mailbox": "node scripts/mailbox.mjs",
+    "integration": "node --test --test-concurrency=1 tests/identity.mjs tests/isolation.mjs tests/media.mjs tests/workflow.mjs",
+    "verify": "node verification/model.mjs",
+    "bench": "node benchmarks/run.mjs",
+    "count": "node scripts/count.mjs",
+    "local:preview": "node scripts/preview.mjs",
+    "check:public": "node scripts/validate.mjs",
+    "fmt": "prettier --write src scripts tests verification benchmarks *.ts *.mjs",
+    "check": "npm run typecheck && npm test && npm run verify && npm run build"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "@astrojs/react": "^7.1.10",
+    "@better-auth/passkey": "1.7.32",
+    "@emdash-cms/cloudflare": "1.8.0",
+    "@fontsource-variable/noto-sans-sc": "6.0.1",
+    "@fontsource-variable/roboto": "6.0.1",
+    "@material-symbols/svg-400": "0.51.0",
+    "astro": "^7.5.0",
+    "better-auth": "1.7.32",
+    "emdash": "1.8.0",
+    "kysely": "0.29.10",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@cloudflare/workers-types": "^5.20260820.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "cf": "^1.1.0",
+    "cloc": "2.12.0-cloc",
+    "fast-check": "5.0.1",
+    "lightningcss": "^1.33.0",
+    "prettier": "3.10.3",
+    "prettier-plugin-astro": "1.1.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "wrangler": "^4.171.0"
+  },
+  "license": "MIT",
+  "overrides": {
+    "css-what": "8.1.0",
+    "domutils": "4.1.2",
+    "parse5": "8.1.1",
+    "ws": "8.23.4"
+  }
+}

@@ -1,0 +1,520 @@
+{
+  "$schema": "https://emdashcms.com/seed.schema.json",
+  "version": "1",
+  "meta": {
+    "name": "Chiehark Blog"
+  },
+  "settings": {
+    "title": "Chiehark Blog",
+    "tagline": "生活、设计与旅行"
+  },
+  "collections": [
+    {
+      "slug": "posts",
+      "label": "Posts",
+      "labelSingular": "Post",
+      "urlPattern": "/posts/{slug}",
+      "supports": [
+        "drafts",
+        "revisions",
+        "preview",
+        "search",
+        "seo"
+      ],
+      "commentsEnabled": false,
+      "fields": [
+        {
+          "slug": "title",
+          "label": "Title",
+          "type": "string",
+          "required": true,
+          "searchable": true
+        },
+        {
+          "slug": "featured_image",
+          "label": "Featured Image",
+          "type": "image"
+        },
+        {
+          "slug": "content",
+          "label": "Content",
+          "type": "portableText",
+          "searchable": true
+        },
+        {
+          "slug": "excerpt",
+          "label": "Excerpt",
+          "type": "text"
+        },
+        {
+          "slug": "featured",
+          "type": "boolean",
+          "label": "首页精选 · Featured"
+        },
+        {
+          "slug": "topic",
+          "type": "string",
+          "label": "主题 · Topic"
+        }
+      ]
+    },
+    {
+      "slug": "pages",
+      "label": "Pages",
+      "labelSingular": "Page",
+      "urlPattern": "/pages/{slug}",
+      "supports": [
+        "drafts",
+        "revisions",
+        "preview",
+        "search",
+        "seo"
+      ],
+      "fields": [
+        {
+          "slug": "title",
+          "label": "Title",
+          "type": "string",
+          "required": true,
+          "searchable": true
+        },
+        {
+          "slug": "content",
+          "label": "Content",
+          "type": "portableText",
+          "searchable": true
+        }
+      ]
+    }
+  ],
+  "taxonomies": [
+    {
+      "name": "category",
+      "label": "Categories",
+      "labelSingular": "Category",
+      "hierarchical": true,
+      "collections": [
+        "posts"
+      ],
+      "terms": []
+    },
+    {
+      "name": "tag",
+      "label": "Tags",
+      "labelSingular": "Tag",
+      "hierarchical": false,
+      "collections": [
+        "posts"
+      ],
+      "terms": []
+    }
+  ],
+  "content": {
+    "posts": [
+      {
+        "id": "letter-zh",
+        "locale": "zh",
+        "slug": "letter",
+        "status": "published",
+        "data": {
+          "title": "写给读者的第一封信",
+          "topic": "随笔",
+          "featured": true,
+          "excerpt": "从一张手绘草图开始，聊聊这个小站的来历。",
+          "content": [
+            {
+              "_type": "block",
+              "_key": "p0",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s0",
+                  "text": "你好，欢迎来这里坐坐。我画这个小站的第一张草图时，纸上只有一封打开的信，旁边是几朵很小的花。"
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p1",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s1",
+                  "text": "这里会收下一些写代码时的发现、对设计的疑问，还有在慢车上想起的故事。我想给每篇文字留出足够的空白，也给不同语言的读者留一张共同的桌子。"
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p2",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s2",
+                  "text": "如果你第一次来，可以从下面的文章随意翻起。下次再见时，希望窗台上的花还开着。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "sea-zh",
+        "locale": "zh",
+        "slug": "sea",
+        "status": "published",
+        "data": {
+          "title": "坐慢车去看海",
+          "topic": "旅行",
+          "featured": false,
+          "excerpt": "沿着海岸线，收集车窗里闪过的风景。",
+          "content": [
+            {
+              "_type": "block",
+              "_key": "p0",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s0",
+                  "text": "快车只要四十分钟。我挑了要停十一站的那一班，买了一张靠右的车票，想看看海是在哪一站出现的。"
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p1",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s1",
+                  "text": "铁轨旁的房子越来越矮。先是晒在屋顶的被子，然后是一片没收起来的渔网。列车转弯，两栋楼中间闪过一小块发亮的蓝。"
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p2",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s2",
+                  "text": "我在终点站买了回程票。去的时候一直朝窗外看，回来的路上，终于有空把这些瞬间写进本子里。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "night-zh",
+        "locale": "zh",
+        "slug": "night",
+        "status": "published",
+        "data": {
+          "title": "深色模式一定要用纯黑吗？",
+          "topic": "设计",
+          "featured": false,
+          "excerpt": "在三种不同的背景上，读完同一篇文章。",
+          "content": [
+            {
+              "_type": "block",
+              "_key": "p0",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s0",
+                  "text": "我把同一篇长文放在三种底色上，关掉台灯，从第一段开始读。最先引起注意的是纯黑背景上洁白的字，它们像是浮在屏幕前。"
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p1",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s1",
+                  "text": "再把底色换成带一点玫瑰色的深灰。行间的空白安静下来，我第一次读完一整页才想起这是一次测试。"
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p2",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s2",
+                  "text": "这个小站的夜间模式沿用了第二种底色。你可以在顶栏切换外观，看看在你手里的这块屏幕上，哪一种更适合阅读。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "garden-zh",
+        "locale": "zh",
+        "slug": "garden",
+        "status": "published",
+        "data": {
+          "title": "十二月，花开在窗台上",
+          "topic": "生活",
+          "featured": false,
+          "excerpt": "一束花和一个朝南的窗口，改变了我度过冬天的方式。",
+          "content": [
+            {
+              "_type": "block",
+              "_key": "p0",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s0",
+                  "text": "那天花店只剩最后一束洋桔梗。拎着它上楼的时候，我还在想，家里有没有一只合适的瓶子。最后用的是一只洗干净的果酱罐。"
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p1",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s1",
+                  "text": "把花放到窗台上，才发现冬天的阳光比夏天走得远。下午三点，影子刚好落在书桌边缘，像有人用铅笔给纸页画了条波浪线。"
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p2",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s2",
+                  "text": "从那以后，下午的第一杯茶总在窗边喝。我把手机留在屋里，看一朵花用整整三天的时间，慢慢张开。"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "letter-en",
+        "locale": "en",
+        "slug": "letter",
+        "translationOf": "letter-zh",
+        "status": "published",
+        "data": {
+          "title": "A letter to my readers",
+          "topic": "Notes",
+          "featured": true,
+          "excerpt": "How a pencil sketch became a home for my writing.",
+          "content": [
+            {
+              "_type": "block",
+              "_key": "p0",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s0",
+                  "text": "Hello, and welcome. On the first sketch of this site I drew an open envelope and a handful of tiny flowers."
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p1",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s1",
+                  "text": "I wanted room for notes from programming, questions about design and stories that begin on slow trains. I wanted plenty of white space around each piece and a shared table for readers in different languages."
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p2",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s2",
+                  "text": "Start wherever you like. I hope the flowers on the windowsill will still be in bloom when you come back."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "sea-en",
+        "locale": "en",
+        "slug": "sea",
+        "translationOf": "sea-zh",
+        "status": "published",
+        "data": {
+          "title": "The slow train to the sea",
+          "topic": "Travel",
+          "featured": false,
+          "excerpt": "A collection of fleeting views along the coast.",
+          "content": [
+            {
+              "_type": "block",
+              "_key": "p0",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s0",
+                  "text": "The express takes forty minutes. I chose the train that stops eleven times and sat on the right to see where the sea would first appear."
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p1",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s1",
+                  "text": "The roofs grew lower. Blankets hung out to dry, then a fishing net. As the train rounded a corner, a bright slice of blue flashed between two buildings."
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p2",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s2",
+                  "text": "At the last stop I bought a ticket home. On the outward journey I had watched the window. On the way back I finally had time to write."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "night-en",
+        "locale": "en",
+        "slug": "night",
+        "translationOf": "night-zh",
+        "status": "published",
+        "data": {
+          "title": "Should dark mode be black?",
+          "topic": "Design",
+          "featured": false,
+          "excerpt": "Reading the same story against three different backgrounds.",
+          "content": [
+            {
+              "_type": "block",
+              "_key": "p0",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s0",
+                  "text": "I set the same essay on three backgrounds, turned off the lamp and started reading. The white letters on pure black seemed to hover above the glass."
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p1",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s1",
+                  "text": "On a deep grey with a trace of rose, the spaces between the lines quietened down. I read an entire page before I remembered the experiment."
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p2",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s2",
+                  "text": "That second colour became the dark background of this site. Try the appearance menu above and see which version feels best on your own screen."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "garden-en",
+        "locale": "en",
+        "slug": "garden",
+        "translationOf": "garden-zh",
+        "status": "published",
+        "data": {
+          "title": "December in bloom",
+          "topic": "Life",
+          "featured": false,
+          "excerpt": "How a sunny window changed my winter.",
+          "content": [
+            {
+              "_type": "block",
+              "_key": "p0",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s0",
+                  "text": "There was one bunch of lisianthus left at the florist. Carrying it upstairs, I tried to remember if I owned a vase. An empty marmalade jar did the job."
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p1",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s1",
+                  "text": "The winter sun reaches farther into the room than the summer sun. At three, the petals cast a pencil-thin line of scallops along the edge of my desk."
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p2",
+              "style": "normal",
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "s2",
+                  "text": "Now I have my first afternoon cup of tea by the window. I leave my phone behind and watch a single bud take three whole days to open."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

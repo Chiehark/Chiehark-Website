@@ -1,0 +1,15 @@
+---
+import Base from "../layouts/Base.astro";
+const lang = Astro.url.pathname.startsWith("/en/") ? "en" : "zh";
+Astro.response.status = 404;
+---
+
+<Base {lang} title="404">
+  <div class="panel">
+    <h1>404</h1>
+    <p>{lang === "en" ? "We couldn’t find this page." : "没有找到这个页面。"}</p>
+    <a class="action" href={"/" + lang + "/"}>
+      {lang === "en" ? "Go home" : "返回首页"}
+    </a>
+  </div>
+</Base>

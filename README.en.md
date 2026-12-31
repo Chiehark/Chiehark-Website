@@ -1,0 +1,39 @@
+# Chiehark Website
+
+[中文](README.md) · [Verification notes](verification/REPORT.md) · [Deployment checklist](verification/DEPLOY.md)
+
+A bilingual blog, invite-only account center and the native EmDash dashboard share one origin and one Better Auth session.
+
+## Run locally
+
+Use Node.js 26 and npm 11. No cloud account is needed for the local preview.
+
+```sh
+git clone https://github.com/Chiehark/Chiehark-Website.git
+cd Chiehark-Website
+npm ci
+npm run check
+npm run local:preview
+```
+
+Open [the English blog](http://localhost:4321/en/) or [Chiehark Account](http://localhost:4321/account?lang=en). Request a sign-in link for `admin@example.test`. Run `npm run mailbox` locally and open the latest link within 15 minutes. Treat its output as a secret. The local mailbox sends no real email.
+
+Use the account center to invite a second `@example.test` address and choose its role. In a separate browser profile request a link and run `npm run mailbox -- writer@example.test` to read the latest message for that address. Use [EmDash](http://localhost:4321/_emdash/admin/) for content and publishing.
+
+Stop with `npx astro preview stop`. For live editing run `npm run dev`, then `npm run setup` in another terminal on first use. Keep the generated `.dev.vars`, local state and test mail on your machine.
+
+## Access and publishing
+
+Visitors can read published posts and discussions. Members share bookmarks and comments across both versions of an article. Contributors submit a specific revision for review. Further edits require resubmission. Authors can publish their own work. Editors handle reviews and site content. Administrators also manage roles, invitations and site tasks. Sensitive account operations require fresh verification.
+
+The scheduled worker can translate published content when Workers AI is enabled. Readers see the source until a translation is ready. Published human translations take priority. Account deletion offers separate retention choices for published work and comments.
+
+## Development
+
+This project builds on the [EmDash Cloudflare blog template](https://github.com/emdash-cms/emdash/tree/9787470108ded8a82d9a10b15e5953044ea48c46/templates/blog-cloudflare), Astro, React, Better Auth, Workers, D1 and R2. The install and build hooks adapt the pinned EmDash packages for external authentication, query isolation and native dashboard extensions. They stop when the expected upstream code changes. Review these integration points before upgrading.
+
+Run `npm run integration` and `npm run e2e` against a disposable local preview with seed data. Both suites write test data. Local browser tests use Chrome by default. For Playwright Chromium, run `npx playwright install chromium` followed by `CI=1 npm run e2e`. Review the [deployment checklist](verification/DEPLOY.md) before connecting any real services.
+
+## License
+
+The source is available under the [MIT License](LICENSE). See the [font and icon licenses](public/licenses) for third-party assets. The public build includes an original flower mark. The site's separately licensed artwork is excluded from the repository and from the MIT grant. To supply your own authorized artwork, place it at the ignored path `public/brand/logo.png` before building.
