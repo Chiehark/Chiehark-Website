@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as fc from "fast-check";
-import { article, home, list } from "../src/server/posts";
+import { article, facets, feed, home, list } from "../src/server/posts";
 import { maintain } from "../src/server/translation";
 
 let db: DatabaseSync;
@@ -28,12 +28,13 @@ vi.mock("cloudflare:workers", () => ({
 beforeEach(() => {
   db = new DatabaseSync(":memory:");
   db.exec(`
-    CREATE TABLE users(id TEXT PRIMARY KEY,disabled INT,name TEXT,role INT);
+    CREATE TABLE users(id TEXT PRIMARY KEY,disabled INT,name TEXT,role INT,email TEXT,email_verified INT,data TEXT);
     CREATE TABLE revisions(id TEXT PRIMARY KEY,data TEXT);
     CREATE TABLE ec_posts(id TEXT PRIMARY KEY,locale TEXT,slug TEXT,status TEXT,author_id TEXT,translation_group TEXT,version INTEGER DEFAULT 1,title TEXT,content TEXT,draft_revision_id TEXT,live_revision_id TEXT,published_at TEXT,deleted_at TEXT);
     CREATE TABLE _emdash_comments(id TEXT PRIMARY KEY,parent_id TEXT,collection TEXT,content_id TEXT,status TEXT,created_at TEXT);
   `);
-  for (const name of ["0001", "0002"]) db.exec(readFileSync("migrations/" + name + ".sql", "utf8"));
+  for (const name of ["0001", "0002", "0005"])
+    db.exec(readFileSync("migrations/" + name + ".sql", "utf8"));
   inference.mockReset().mockResolvedValue({ translated_text: "Flower" });
 });
 afterEach(() => db.close());
@@ -161,4 +162,76 @@ test("timed-out inference leaves the source readable and a later attempt can fin
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("pages, facets and feeds agree on the live language and exclude private text", async () => {
+  db.exec(`INSERT INTO ck_invite(email,role,expires,nonce) VALUES('member@example.test',10,unixepoch()+60,'invite');
+    INSERT INTO user VALUES('member','Reader','member@example.test',1,NULL,0,0)`);
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(fc.constantFrom("human", "machine", "stale", "source"), {
+        minLength: 13,
+        maxLength: 34,
+      }),
+      async (kinds) => {
+        db.exec("DELETE FROM ck_saved; DELETE FROM ec_posts; DELETE FROM revisions");
+        const ids: string[] = [];
+        const expected: string[] = [];
+        for (const [i, kind] of kinds.entries()) {
+          const group = String(10 + i),
+            id = group + "zh",
+            other = group + "en";
+          post(id, "zh", group);
+          post(other, "en", group, false, kind === "human" ? "published" : "draft");
+          const text = (word: string) =>
+            JSON.stringify({
+              title: word,
+              topic: word,
+              content: [{ children: [{ text: "雾" + word }] }],
+            });
+          db.prepare("UPDATE revisions SET data=? WHERE id=?").run(text("原文"), "r" + id);
+          db.prepare("UPDATE revisions SET data=? WHERE id=?").run(
+            text(kind === "human" ? "English" : "private"),
+            "r" + other,
+          );
+          if (kind !== "source")
+            db.prepare(
+              "INSERT INTO ck_translation(entry,revision,locale,result) VALUES(?,?,'en',?)",
+            ).run(
+              id,
+              kind === "stale" ? "outdated" : "r" + id,
+              text(kind === "machine" ? "English" : "private"),
+            );
+          const chosen = kind === "human" ? other : id;
+          ids.push(chosen);
+          if (i % 2 === 0) {
+            db.prepare("INSERT INTO ck_saved(user_id,article) VALUES('member',?)").run(group);
+            if (kind === "human" || kind === "machine") expected.push(chosen);
+          }
+        }
+        db.exec("UPDATE ec_posts SET published_at='2026-11-30',title='private'");
+        expect((await feed("en")).map((p) => p.slug)).toEqual(ids.slice(0, 20));
+        expect((await facets("en")).some((c) => c.topic === "private")).toBe(false);
+        expect(await list("en", new URLSearchParams({ q: "private" }))).toEqual([]);
+        for (const page of [1, 2, 3]) {
+          const params = new URLSearchParams({
+            q: "雾english",
+            topic: "原文",
+            date: "2026-11",
+            page: String(page),
+          });
+          const cards = await list("en", params, "member");
+          expect(cards.map((p) => [p.id, p.total])).toEqual(
+            expected.slice((page - 1) * 12, page * 12).map((id) => [id, expected.length]),
+          );
+          expect(
+            (await list("zh", new URLSearchParams({ page: String(page), q: "雾" }))).map(
+              (p) => p.article,
+            ),
+          ).toEqual(ids.slice((page - 1) * 12, page * 12).map((id) => id.slice(0, 2)));
+        }
+      },
+    ),
+    { seed: 4829, numRuns: 32 },
+  );
 });

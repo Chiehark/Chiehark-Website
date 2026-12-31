@@ -53,7 +53,7 @@ npm run check:public
 
 `scheduled` 在隔离的 Miniflare 实例中运行刚构建的 Worker。集成、浏览器和性能测试会写入样本数据，只在独立测试副本中执行。开发机默认使用 Chrome。安装 Playwright Chromium 后可运行 `CI=1 npm run e2e`。跨浏览器测试使用 Firefox 和 WebKit。虚拟通行密钥测试依赖 Chrome DevTools Protocol，仅在 Chrome 或 Chromium 中执行。
 
-用 `node benchmarks/run.mjs --load 5 2,6,12 2` 对七项操作逐项进行固定到达率试测。测试条件、漏发次数和原始样本见[验证记录](verification/REPORT.md)。
+执行 `node --test benchmarks/catalog.mjs` 可在临时数据库中测试 1,200 篇双语长文的检索和分页。用 `node benchmarks/run.mjs --load 5 2,6,12 2` 对七项操作逐项进行固定到达率试测。测试条件、漏发次数和原始样本见[验证记录](verification/REPORT.md)。
 
 ## 授权与品牌
 

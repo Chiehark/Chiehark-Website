@@ -20,38 +20,40 @@ export type Post = {
 export const live = "p.status='published' AND p.deleted_at IS NULL";
 export const group = "coalesce(p.translation_group,p.id)";
 export const available = "EXISTS (SELECT 1 FROM ec_posts p WHERE " + live + " AND " + group + "=?)";
-// Rank human versions first. Read only the revision EmDash marked live.
+// Rank only revision pointers. Carrying entire post bodies through both window
+// functions makes the cost of pagination depend on the size of every article.
 const published = (where = "") => `WITH visible AS (
- SELECT p.id,${group} article,p.slug,p.locale,p.published_at date,u.name,
- r.data source,t.result translation,
+ SELECT p.id,${group} article,p.slug,p.locale,p.published_at date,p.author_id,p.live_revision_id rev,
  row_number() OVER (PARTITION BY ${group} ORDER BY (p.locale=?1) DESC,p.published_at DESC,p.id) pos
  FROM ec_posts p JOIN revisions r ON r.id=p.live_revision_id
- LEFT JOIN users u ON u.id=p.author_id AND u.disabled=0
- LEFT JOIN ck_translation t ON t.entry=p.id AND t.locale=?1 AND t.revision=p.live_revision_id
  WHERE ${live} ${where}
-), versions AS (
- SELECT *,coalesce(translation,source) data FROM visible WHERE pos=1
-), articles AS (
- SELECT id,article,slug,locale,date,name,translation IS NOT NULL machine,
- json_extract(data,'$.title') title,coalesce(json_extract(data,'$.excerpt'),'') excerpt,
- coalesce(json_extract(source,'$.topic'),'') topic,coalesce(json_extract(data,'$.content'),'[]') content,
- coalesce(json_extract(source,'$.featured'),0) featured,json_extract(source,'$.featured_image') image FROM versions
-)`;
+), versions AS (SELECT * FROM visible WHERE pos=1)`;
 const query = published();
+const joinText = `JOIN revisions r ON r.id=v.rev
+ LEFT JOIN ck_translation t ON t.entry=v.id AND t.locale=?1 AND t.revision=v.rev`;
+const data = "coalesce(t.result,r.data)";
+const title = `json_extract(${data},'$.title')`;
+const excerpt = `coalesce(json_extract(${data},'$.excerpt'),'')`;
+const content = `coalesce(json_extract(${data},'$.content'),'[]')`;
+const topicField = "coalesce(json_extract(r.data,'$.topic'),'')";
+const featured = "coalesce(json_extract(r.data,'$.featured'),0)";
+const order = "v.date DESC,v.id";
+const cards = (page: string, extra = "", sort = order) => `
+ SELECT v.id,v.article,v.slug,v.locale,v.date,u.name,t.result IS NOT NULL machine,
+ ${title} title,${excerpt} excerpt,${topicField} topic,${content} content,
+ ${featured} featured,json_extract(r.data,'$.featured_image') image${extra}
+ FROM (${page}) v ${joinText}
+ LEFT JOIN users u ON u.id=v.author_id AND u.disabled=0 ORDER BY ${sort}`;
 export function list(lang: Lang, params = new URLSearchParams(), savedBy?: string) {
   const args: string[] = [lang],
     filters: string[] = [];
   const q = params.get("q")?.trim().slice(0, 120);
   const topic = params.get("topic")?.slice(0, 100),
     date = params.get("date")?.slice(0, 7);
-  if (q) {
-    filters.push(
-      "instr(lower(title||' '||excerpt||' '||coalesce((select group_concat(atom,' ') from json_tree(content) where key='text'),'')),lower(?))>0",
-    );
-    args.push(q);
-  }
   if (topic) {
-    filters.push("article IN (SELECT article FROM visible WHERE json_extract(source,'$.topic')=?)");
+    filters.push(
+      "article IN (SELECT article FROM visible JOIN revisions r ON r.id=rev WHERE json_extract(r.data,'$.topic')=?)",
+    );
     args.push(topic);
   }
   for (const name of ["category", "tag"]) {
@@ -70,39 +72,52 @@ export function list(lang: Lang, params = new URLSearchParams(), savedBy?: strin
     filters.push("article IN (SELECT article FROM ck_saved WHERE user_id=?)");
     args.push(savedBy);
   }
+  if (q) {
+    filters.push(
+      `instr(lower(${title}||' '||${excerpt}||' '||coalesce((select group_concat(atom,' ') from json_tree(${content}) where key='text'),'')),lower(?))>0`,
+    );
+    args.push(q);
+  }
   const page = Math.max(1, Math.min(10000, Number.parseInt(params.get("page") || "1", 10) || 1));
-  return rows<Post & { total: number }>(
-    query +
-      " SELECT *,count(*) OVER() total FROM articles" +
-      (filters.length ? " WHERE " + filters.join(" AND ") : "") +
-      " ORDER BY date DESC,id LIMIT 12 OFFSET " +
-      (page - 1) * 12,
-    ...args,
-  );
+  const results = `SELECT v.*,count(*) OVER() total FROM versions v ${q ? joinText : ""}
+    ${filters.length ? "WHERE " + filters.join(" AND ") : ""}
+    ORDER BY ${order} LIMIT 12 OFFSET ${(page - 1) * 12}`;
+  return rows<Post & { total: number }>(query + cards(results, ",v.total"), ...args);
 }
 export const facets = (lang: Lang) =>
   rows<{ topic: string; month: string }>(
-    query + " SELECT DISTINCT topic,substr(date,1,7) month FROM articles ORDER BY month DESC",
-    lang,
-  );
-export const home = (lang: Lang) =>
-  rows<Post>(
     query +
-      ` SELECT * FROM articles ORDER BY
-    id IS (SELECT id FROM articles WHERE featured=1 ORDER BY date DESC,id LIMIT 1) DESC,
-    date DESC,id LIMIT 7`,
+      ` SELECT DISTINCT ${topicField} topic,substr(date,1,7) month FROM versions v JOIN revisions r ON r.id=v.rev ORDER BY month DESC`,
     lang,
   );
+export const home = (lang: Lang) => {
+  const sort = "lead DESC," + order;
+  return rows<Post>(
+    query +
+      cards(
+        `SELECT v.*,v.id IS (SELECT v.id FROM versions v JOIN revisions r ON r.id=v.rev
+       WHERE ${featured}=1 ORDER BY ${order} LIMIT 1) lead FROM versions v ORDER BY ${sort} LIMIT 7`,
+        "",
+        sort,
+      ),
+    lang,
+  );
+};
 export const feed = (lang: Lang) =>
   rows<Pick<Post, "slug" | "title" | "excerpt" | "date" | "article">>(
-    query + " SELECT slug,title,excerpt,date,article FROM articles ORDER BY date DESC,id LIMIT 20",
+    query +
+      ` SELECT v.slug,${title} title,${excerpt} excerpt,v.date,v.article
+    FROM (SELECT * FROM versions v ORDER BY ${order} LIMIT 20) v ${joinText} ORDER BY ${order}`,
     lang,
   );
 export const article = (lang: Lang, slug: string) =>
   sql(
     published(`AND ${group}=(SELECT ${group} FROM ec_posts p WHERE p.slug=? AND ${live}
       AND p.live_revision_id IS NOT NULL ORDER BY (p.locale=?1) DESC,p.id LIMIT 1)`) +
-      " SELECT *, (SELECT slug FROM visible WHERE locale<>?1 LIMIT 1) otherSlug FROM articles",
+      cards(
+        "SELECT * FROM versions",
+        ", (SELECT slug FROM visible WHERE locale<>?1 LIMIT 1) otherSlug",
+      ),
     lang,
     slug,
   ).first<Post>();

@@ -23,6 +23,7 @@ jobs:
       - run: npm run verify
       - run: npm run build
       - run: npm run scheduled
+      - run: node --test benchmarks/catalog.mjs
       - run: npm run count
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run local:preview
