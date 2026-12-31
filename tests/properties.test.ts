@@ -23,6 +23,40 @@ function fixture() {
   db.exec(readFileSync("migrations/0001.sql", "utf8"));
   return db;
 }
+test("membership includes disabled identities but excludes pending invitations and deleted accounts", () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.constantFrom("pending", "active", "disabled", "deleted"), { maxLength: 30 }),
+      (states) => {
+        const db = fixture();
+        db.exec(readFileSync("migrations/0003.sql", "utf8"));
+        const expected: string[] = [];
+        states.forEach((state, i) => {
+          const id = String(i),
+            email = id + "@example.test";
+          db.prepare("INSERT INTO ck_invite VALUES(?,10,unixepoch()+300,NULL,NULL,?)").run(
+            email,
+            id,
+          );
+          if (state === "pending") return;
+          db.prepare("INSERT INTO user VALUES(?, 'name',?,1,NULL,1,1)").run(id, email);
+          if (state === "disabled" || state === "deleted")
+            db.prepare("UPDATE users SET disabled=1 WHERE id=?").run(id);
+          if (state === "deleted") db.prepare("DELETE FROM user WHERE id=?").run(id);
+          else expected.push(id);
+        });
+        expect(
+          db
+            .prepare("SELECT id FROM ck_members ORDER BY id")
+            .all()
+            .map((r) => r.id),
+        ).toEqual(expected.sort());
+        db.close();
+      },
+    ),
+    { seed: 7241, numRuns: 70 },
+  );
+});
 test("both raw and structured queries scope the current author before sorting and pagination", async () => {
   const db = new Kysely<any>({
     dialect: {

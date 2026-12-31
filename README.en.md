@@ -32,7 +32,9 @@ The scheduled worker can translate published content when Workers AI is enabled.
 
 This project builds on the [EmDash Cloudflare blog template](https://github.com/emdash-cms/emdash/tree/9787470108ded8a82d9a10b15e5953044ea48c46/templates/blog-cloudflare), Astro, React, Better Auth, Workers, D1 and R2. The install and build hooks adapt the pinned EmDash packages for external authentication, query isolation and native dashboard extensions. They stop when the expected upstream code changes. Review these integration points before upgrading.
 
-Run `npm run integration` and `npm run e2e` against a disposable local preview with seed data. Both suites write test data. Local browser tests use Chrome by default. For Playwright Chromium, run `npx playwright install chromium` followed by `CI=1 npm run e2e`. Review the [deployment checklist](verification/DEPLOY.md) before connecting any real services.
+After building, run `npm run scheduled` to exercise the Worker in an isolated Miniflare instance. Use a disposable, seeded local preview for `npm run integration`, `npm run e2e` and the benchmarks. These commands write test data. The default browser is Chrome. For Playwright Chromium, run `npx playwright install chromium` followed by `CI=1 npm run e2e`. Install the other engines with `npx playwright install firefox webkit` and run `npm run e2e:cross`. The virtual passkey test relies on Chrome DevTools Protocol and runs in Chrome or Chromium only.
+
+Run `node benchmarks/run.mjs --load 5 2,6,12 2` for a fixed-arrival pilot across seven workflows. The [verification report](verification/REPORT.md) records the test conditions and missed requests. Review the [deployment checklist](verification/DEPLOY.md) before connecting any real services.
 
 ## License
 

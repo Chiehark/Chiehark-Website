@@ -24,9 +24,10 @@ jobs:
       - run: npm run build
       - run: npm run scheduled
       - run: npm run count
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run local:preview
       - run: npm run integration
       - run: npm run e2e
+      - run: npm run e2e:cross
       - if: always()
         run: npx astro preview stop

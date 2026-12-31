@@ -113,6 +113,9 @@ for (const form of document.querySelectorAll<HTMLFormElement>("form[data-op]")) 
     try {
       let data = await request(op, values);
       if (data.confirm) {
+        // WebKit need not focus a pointer-activated button. Establish the
+        // invoker before showModal so native dismissal can restore focus.
+        submit.focus({ preventScroll: true });
         const proof = await verify(!!data.second, op === "delete");
         if (!proof) {
           await request("cancelConfirmation", { challenge: data.challenge });

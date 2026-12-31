@@ -7,12 +7,13 @@ export async function translate(text: string, from: string, to: string) {
   if (!ai) throw Error("Workers AI unavailable");
   const parts = [];
   for (const part of segments(text)) {
+    let deadline: ReturnType<typeof setTimeout> | undefined;
     const res = await Promise.race([
       ai.run("@cf/meta/m2m100-1.2b", { text: part, source_lang: from, target_lang: to }),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(Error("Translation timeout")), 15000),
-      ),
-    ]);
+      new Promise<never>((_, reject) => {
+        deadline = setTimeout(() => reject(Error("Translation timeout")), 15000);
+      }),
+    ]).finally(() => clearTimeout(deadline));
     if (!("translated_text" in res) || !res.translated_text) throw Error("No translation");
     parts.push(res.translated_text);
   }

@@ -37,6 +37,8 @@ test("mobile navigation, reduced motion, contrast and keyboard access", async ({
     await page.goto(url);
     await page.keyboard.press("Tab");
     await expect(page.locator(".skip")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#main")).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       360,
     );
@@ -88,10 +90,23 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
   await page.goto("/_emdash/admin/");
   await expect(page.locator("chiehark-tasks")).toContainText("成员与邀请");
   await expect(page.locator("main")).toContainText("最近活动");
+  const posts = page.locator('aside a[href$="/content/posts"]');
+  await expect(posts).toHaveText("文章");
+  await expect(posts.locator("svg[data-material-symbol]")).toBeVisible();
+  await expect(page.locator('main a[href$="/content/pages/new"]')).toHaveText("页面");
   await page.locator("chiehark-preferences button").click();
   await expect(page.locator("chiehark-tasks")).toContainText("Members & invitations");
+  await expect(posts).toHaveText("Posts");
   await page.locator("chiehark-preferences button").click();
   await expect(page.locator("chiehark-tasks")).toContainText("成员与邀请");
+  const board = await (await page.request.get("/_emdash/api/dashboard")).json();
+  await page.locator('aside a[href$="/users"]').click();
+  await expect(page).toHaveURL("/account?tab=members");
+  await expect(page.locator("[data-op=invite]")).toBeVisible();
+  await expect(page.locator("[data-op=member]")).toHaveCount(board.data.userCount);
+  await page.goto("/_emdash/admin/settings/security");
+  await expect(page).toHaveURL("/account?tab=security");
+  await expect(page.locator("[data-add-key]")).toBeVisible();
   await page.goto("/zh/");
   await page.getByRole("button", { name: "账号菜单" }).click();
   await page.locator("[data-logout]").click();
@@ -99,7 +114,7 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
   expect((await page.request.get("/_emdash/api/dashboard")).status()).toBe(401);
 });
 
-test("verified email can enroll a device and use the passkey after sign-out", async ({
+test("virtual authenticator enrolls after verified email and signs in using a passkey after sign-out", async ({
   context,
   page,
 }) => {

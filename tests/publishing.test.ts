@@ -142,3 +142,23 @@ test("legacy taxonomy filters require a live member of the article group", async
     { seed: 879, numRuns: 10 },
   );
 });
+
+test("timed-out inference leaves the source readable and a later attempt can finish", async () => {
+  post("late");
+  vi.useFakeTimers();
+  try {
+    inference.mockImplementationOnce(() => new Promise(() => {}));
+    const pending = maintain();
+    await vi.advanceTimersByTimeAsync(15001);
+    await pending;
+    expect(await article("en", "late")).toMatchObject({ title: "花late", machine: 0 });
+    await maintain();
+    expect(inference).toHaveBeenCalledTimes(1);
+    db.exec("UPDATE ck_translation SET retry=unixepoch()-1");
+    await maintain();
+    expect(await article("en", "late")).toMatchObject({ title: "Flower", machine: 1 });
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});

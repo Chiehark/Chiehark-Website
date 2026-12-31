@@ -150,6 +150,9 @@ test("all four independent retention choices anonymize identity and preserve oth
       assert.equal(deletion.status, 200);
       assert.equal((await me(user, { op: "impact" })).status, 401);
       assert.equal(get("SELECT 1 FROM user WHERE id=?", id), undefined);
+      const board = await call(admin, "/_emdash/api/dashboard");
+      assert.equal(board.status, 200);
+      assert.equal(board.json.data.userCount, get("SELECT count(*) n FROM user").n);
       assert.equal(get("SELECT count(*) n FROM session WHERE userId=?", id).n, 0);
       const post = get("SELECT status,author_id FROM ec_posts WHERE id=?", entry);
       assert.equal(!!post, keepPosts);

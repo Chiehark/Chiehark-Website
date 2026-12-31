@@ -34,6 +34,12 @@ html[data-mode="dark"] {
 #admin-root aside img {
   border-radius: 50%;
 }
+#admin-root aside [data-material-symbol] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: currentColor;
+}
 #admin-root aside :is(a, button) {
   border-radius: 20px;
   min-height: 39px;

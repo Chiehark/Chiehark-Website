@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const names =
-  "star_shine search arrow_forward arrow_back contrast light_mode dark_mode devices person account_circle language check bookmark bookmark_filled settings dashboard login logout lock shield security delete download comment reply send translate mail key add edit close public favorite check_circle group schedule more_vert chevron_right palette manage_accounts laptop_mac fingerprint history filter_list article visibility vpn_key verified_user admin_panel_settings local_florist rss_feed menu open_in_new".split(
+  "star_shine search arrow_forward arrow_back contrast light_mode dark_mode devices person account_circle language check bookmark bookmark_filled settings dashboard login logout lock shield security delete download comment reply send translate mail key add edit close public favorite check_circle group schedule more_vert chevron_right palette manage_accounts laptop_mac fingerprint history filter_list article visibility vpn_key verified_user admin_panel_settings local_florist calendar_today perm_media menu_book alt_route widgets view_quilt category person_edit sell description extension upload_file rss_feed menu open_in_new".split(
     " ",
   );
 const icons = Object.fromEntries(

@@ -47,6 +47,12 @@ for (const route of ["dashboard", "calendar"]) {
 const board = "routes/api/dashboard";
 adapt(
   board,
+  "const userRepo = new UserRepository(db);",
+  'const memberCount = async () => Number((await db.selectFrom("ck_members").select(eb=>eb.fn.countAll().as("n")).executeTakeFirstOrThrow()).n);',
+);
+adapt(board, "includeUserCount ? userRepo.count()", "includeUserCount ? memberCount()");
+adapt(
+  board,
   "const POLICY_REJECTION_PREVIEW_LIMIT = 20;",
   'import {ownerScope} from "/src/emdash/scope.ts";\nconst POLICY_REJECTION_PREVIEW_LIMIT = 20;',
 );

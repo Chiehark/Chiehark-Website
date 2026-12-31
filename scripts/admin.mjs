@@ -7,6 +7,25 @@ function insert(file, match, replacement) {
 }
 const app = "node_modules/@emdash-cms/admin/dist/App-CzCTTtxf.js";
 const shell = "node_modules/emdash/src/astro/routes/admin.astro";
+// Client navigation inside EmDash doesn't go through the server's account redirects.
+insert(
+  app,
+  "const usersRoute = createRoute({",
+  'import { Navigate as AccountRedirect } from "@tanstack/react-router";\nconst usersRoute = createRoute({',
+);
+for (const [original, tab] of [
+  [
+    'path: "/users",\n\tcomponent: () => /* @__PURE__ */ jsx(RequireAdmin, { children: /* @__PURE__ */ jsx(UsersPage, {}) }),',
+    "members",
+  ],
+  ['path: "/settings/security",\n\tcomponent: SecuritySettingsWrapper,', "security"],
+])
+  insert(
+    app,
+    original,
+    original.split("\n")[0] +
+      `\n\tcomponent: () => jsx(AccountRedirect, {href:"/account?tab=${tab}", replace:true, reloadDocument:true}),`,
+  );
 insert(app, "jsx(CoreUpdateBanner, {})", 'jsx("chiehark-tasks", {}), jsx(CoreUpdateBanner, {})');
 insert(app, "jsx(ThemeToggle, {})", 'jsx("chiehark-preferences", {})');
 insert(
@@ -18,4 +37,44 @@ insert(
   shell,
   '{componentDataByCssVariable.has("--font-emdash") ? <Font cssVariable="--font-emdash" /> : null}',
   '<meta name="color-scheme" content="light dark" />',
+);
+// Localize only the presentation layer, preserving the schema and custom names.
+insert(
+  app,
+  "function NavMenuLink({ item, isActive }) {",
+  'import { navSymbol as ckNavSymbol, navLabel as ckLabel } from "/src/emdash/navigation.ts";\nfunction NavMenuLink({ item, isActive }) {',
+);
+insert(
+  app,
+  "const Icon = item.icon;\n\tfunction IconComponent({ className }) {",
+  `const Icon = item.icon;
+  const glyph = ckNavSymbol(item);
+  function IconComponent({ className }) {
+    if (glyph) return jsx("svg", { className, "data-material-symbol":"", "aria-hidden":"true", viewBox:"0 -960 960 960",fill:"currentColor",dangerouslySetInnerHTML:{__html:glyph} });`,
+);
+insert(
+  app,
+  "label: config.label,\n\t\ticon: getCollectionNavIcon(name, config.icon)",
+  "label: ckLabel(config.label),\n\t\ticon: getCollectionNavIcon(name, config.icon)",
+);
+insert(
+  app,
+  "label: tax.label,\n\t\t\ticon: getTaxonomyNavIcon(tax)",
+  "label: ckLabel(tax.label),\n\t\t\ticon: getTaxonomyNavIcon(tax)",
+);
+insert(
+  app,
+  "const label = manifest.collections[col.slug]?.label ?? col.label;",
+  "const label = ckLabel(manifest.collections[col.slug]?.label ?? col.label);",
+);
+insert(
+  app,
+  "items: stats?.recentItems ?? [],",
+  "items: stats?.recentItems?.map(row=>({...row,collectionLabel:ckLabel(row.collectionLabel)})) ?? [],",
+);
+insert(
+  app,
+  "function QuickActions({ manifest }) {",
+  `function QuickActions({ manifest }) {
+  manifest={...manifest,collections:Object.fromEntries(Object.entries(manifest.collections).map(([k,v])=>[k,{...v,labelSingular:ckLabel(v.labelSingular??v.label)}]))};`,
 );

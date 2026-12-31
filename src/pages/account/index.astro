@@ -49,7 +49,7 @@ const [sessions, keys, linked, users, invites] = await Promise.all([
     : [],
   members
     ? rows<{ id: string; name: string; email: string; role: number; disabled: number }>(
-        "SELECT u.id,u.name,u.email,u.role,u.disabled FROM users u JOIN user a ON u.id=a.id ORDER BY u.role DESC,u.email",
+        "SELECT * FROM ck_members ORDER BY role DESC,email",
       )
     : [],
   members

@@ -42,13 +42,18 @@ npm run local:preview
 项目从 [EmDash Cloudflare Blog 模板](https://github.com/emdash-cms/emdash/tree/9787470108ded8a82d9a10b15e5953044ea48c46/templates/blog-cloudflare) 起步，使用 Astro、React、[Better Auth](https://better-auth.com/docs/integrations/astro)、Cloudflare Workers、D1 与 R2。安装和构建时，`scripts/integrate.mjs` 对锁定的 EmDash 版本接入统一认证、查询范围和后台扩展。上游代码不匹配时会停止，升级依赖前须重新核对并跑测试。
 
 ```sh
+npm run scheduled
 npm run integration
+npx playwright install firefox webkit
 npm run e2e
+npm run e2e:cross
 npm run count
 npm run check:public
 ```
 
-集成测试和浏览器测试会写入本地样本数据。只在独立的测试副本中运行。开发机默认使用 Chrome，持续集成使用 Playwright Chromium。安装 Chromium 后也可运行 `CI=1 npm run e2e`。完整命令、测试边界与性能测量见[验证记录](verification/REPORT.md)。
+`scheduled` 在隔离的 Miniflare 实例中运行刚构建的 Worker。集成、浏览器和性能测试会写入样本数据，只在独立测试副本中执行。开发机默认使用 Chrome。安装 Playwright Chromium 后可运行 `CI=1 npm run e2e`。跨浏览器测试使用 Firefox 和 WebKit。虚拟通行密钥测试依赖 Chrome DevTools Protocol，仅在 Chrome 或 Chromium 中执行。
+
+用 `node benchmarks/run.mjs --load 5 2,6,12 2` 对七项操作逐项进行固定到达率试测。测试条件、漏发次数和原始样本见[验证记录](verification/REPORT.md)。
 
 ## 授权与品牌
 
