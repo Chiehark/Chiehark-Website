@@ -113,3 +113,47 @@ test("verified email can enroll a device and use the passkey after sign-out", as
   await expect(page.locator("h1")).toHaveText("个人信息", { timeout: 12000 });
   await control.send("WebAuthn.disable");
 });
+
+test("controls stay in place across responsive widths and language switches retain unsubmitted text", async ({
+  page,
+}) => {
+  for (const lang of ["en", "zh"]) {
+    for (const path of [
+      "/" + lang + "/",
+      "/" + lang + "/articles",
+      "/" + lang + "/posts/letter",
+      "/account?lang=" + lang,
+    ]) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 860 });
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          path,
+        ).toBeLessThanOrEqual(width);
+        const motion = await page
+          .locator("main")
+          .evaluate((el) =>
+            el
+              .getAnimations()
+              .flatMap((a) =>
+                (a.effect as KeyframeEffect).getKeyframes().map((frame) => frame.transform),
+              ),
+          );
+        expect(motion.filter(Boolean), path + " interactive container must not slide").toEqual([]);
+      }
+    }
+  }
+  for (const [url, selector, value] of [
+    ["/zh/articles", "#q", "花 🪻 <>&"],
+    ["/account?lang=zh", "#magic input", "local-test@example.test"],
+  ]) {
+    await page.goto(url);
+    await page.locator(selector).fill(value);
+    await page.locator("[data-language]").click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator(selector)).toHaveValue(value);
+    expect(page.url()).not.toContain(encodeURIComponent(value));
+  }
+});

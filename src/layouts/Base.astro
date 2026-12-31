@@ -84,6 +84,7 @@ const themes = [
           )}
           <a
             class="round switch"
+            data-owner={user?.id ?? ""}
             data-language={other}
             href={changeLang.pathname + changeLang.search}
             aria-label={zh ? "Switch to English" : "切换到中文"}
@@ -194,12 +195,67 @@ const themes = [
           }),
       );
       const change = document.querySelector<HTMLAnchorElement>("[data-language]")!;
+      // Carry only the fields edited in this tab through one language navigation.
+      const key = "chiehark:language";
+      const fields = Array.from(
+        document.querySelectorAll(
+          ":is(#magic,form[role=search],form[data-op=profile],form[data-op=invite],form[data-op=email],.discussion form) :is(input:not([type=hidden]),textarea,select)[name]",
+        ),
+      ).flatMap((f) =>
+        f instanceof HTMLInputElement ||
+        f instanceof HTMLSelectElement ||
+        f instanceof HTMLTextAreaElement
+          ? [f]
+          : [],
+      );
+      const edits = new Map<string, string>();
+      try {
+        const raw = sessionStorage.getItem(key);
+        sessionStorage.removeItem(key);
+        const prior = raw && JSON.parse(raw);
+        if (
+          prior &&
+          prior.url === location.href &&
+          prior.owner === change.dataset.owner &&
+          prior.expires > Date.now()
+        ) {
+          for (const field of fields) {
+            const value = prior.values[field.name];
+            if (typeof value !== "string") continue;
+            if (
+              field instanceof HTMLSelectElement &&
+              !Array.from(field.options).some((o) => o.value === value)
+            )
+              field.add(new Option(value, value));
+            field.value = value;
+            edits.set(field.name, value);
+          }
+        }
+      } catch {}
+      for (const field of fields)
+        field.addEventListener("input", () => edits.set(field.name, field.value));
       change.onclick = async (e) => {
         e.preventDefault();
         try {
           await preference({ lang: change.dataset.language });
         } catch {
           toast(zh ? "语言同步失败" : "Could not sync language");
+        }
+        if (edits.size) {
+          try {
+            sessionStorage.setItem(
+              key,
+              JSON.stringify({
+                url: change.href,
+                owner: change.dataset.owner,
+                expires: Date.now() + 30000,
+                values: Object.fromEntries(edits),
+              }),
+            );
+          } catch {
+            toast(zh ? "请先保存输入的内容" : "Save your changes before switching languages");
+            return;
+          }
         }
         location.assign(change.href);
       };

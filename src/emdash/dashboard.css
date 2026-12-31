@@ -71,7 +71,9 @@ chiehark-tasks:not(:empty) {
   background: var(--ck-wash);
   padding: 20px clamp(17px, 3vw, 32px);
   color: var(--ck-ink);
-  animation: ck-enter 0.23s ease-out;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ck-enter 0.23s ease-out;
+  }
 }
 chiehark-tasks > div,
 chiehark-tasks h2,
