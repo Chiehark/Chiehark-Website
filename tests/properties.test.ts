@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import * as fc from "fast-check";
 import { segments, translatePost } from "../src/server/translate";
 import { preferences } from "../src/utils/preferences";
+import { navLabel } from "../src/emdash/navigation";
 import { permitted, action, sensitive } from "../src/server/policy";
 import { ownerScope, ownerPredicate, scope } from "../src/emdash/scope";
 import {
@@ -16,6 +17,17 @@ import {
 } from "kysely";
 
 const seed = 16437;
+test("editor labels are localized without rewriting custom field names", () => {
+  expect(navLabel("Post", "zh-CN")).toBe("文章");
+  expect(navLabel("主题 · Topic", "en")).toBe("Topic");
+  fc.assert(
+    fc.property(fc.string(), fc.constantFrom("zh-CN", "en"), (name, lang) => {
+      const custom = "My · " + name;
+      expect(navLabel(custom, lang)).toBe(custom);
+    }),
+    { seed: 992, numRuns: 100 },
+  );
+});
 test("saved language and appearance always override stale device settings independently", () => {
   fc.assert(
     fc.property(
@@ -40,6 +52,7 @@ function fixture() {
     "CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT UNIQUE,name TEXT,email_verified INTEGER,role INTEGER,disabled INTEGER DEFAULT 0,data TEXT,avatar_url TEXT);CREATE TABLE ec_posts(id TEXT PRIMARY KEY,status TEXT,version INTEGER,author_id TEXT,title TEXT,content TEXT,draft_revision_id TEXT,live_revision_id TEXT,deleted_at TEXT,scheduled_at TEXT);",
   );
   db.exec(readFileSync("migrations/0001.sql", "utf8"));
+  db.exec(readFileSync("migrations/0004.sql", "utf8"));
   return db;
 }
 test("membership includes disabled identities but excludes pending invitations and deleted accounts", () => {
@@ -156,6 +169,39 @@ test("invite consumption, reissue, expiry and revocation are atomic at user crea
       },
     ),
     { seed, numRuns: 75 },
+  );
+});
+test("revoked access cancels pending and in-flight reviews until resubmission", () => {
+  fc.assert(
+    fc.property(
+      fc.boolean(),
+      fc.constantFrom("published", "scheduled"),
+      fc.integer({ min: 1, max: 500 }),
+      (disabled, status, revision) => {
+        const db = fixture();
+        db.exec("INSERT INTO users(id,role) VALUES('writer',20)");
+        db.prepare(
+          "INSERT INTO ec_posts(id,status,version,author_id) VALUES('post','draft',?,'writer')",
+        ).run(revision);
+        const submit = () =>
+          db.exec(
+            "INSERT INTO ck_review(entry,owner,version) SELECT id,author_id,version FROM ec_posts",
+          );
+        const publish = () => db.prepare("UPDATE ec_posts SET status=?").run(status);
+        submit();
+        db.exec(disabled ? "UPDATE users SET disabled=1" : "UPDATE users SET role=10");
+        expect(db.prepare("SELECT 1 FROM ck_review").get()).toBeUndefined();
+        expect(submit).toThrow(/revoked/);
+        expect(publish).toThrow(/revoked/);
+        db.exec("UPDATE users SET role=20,disabled=0");
+        expect(publish).toThrow(/Resubmit/);
+        submit();
+        publish();
+        expect(db.prepare("SELECT status FROM ec_posts").get()?.status).toBe(status);
+        db.close();
+      },
+    ),
+    { seed: 2307, numRuns: 50 },
   );
 });
 test("staged changes always invalidate the exact submission, and revoking the last admin fails", () => {

@@ -87,7 +87,10 @@ export const onRequest = defineMiddleware(async ({ request, url, redirect }, nex
     const publish = api.match(/^content\/posts\/([^/]+)\/(?:publish|schedule)$/);
     if (publish && request.method === "POST" && user.role >= 40) {
       const stale = await sql(
-        "SELECT 1 FROM ec_posts p JOIN users u ON p.author_id=u.id WHERE (p.id=? OR p.slug=?) AND u.role=20 AND NOT EXISTS(SELECT 1 FROM ck_review r WHERE r.entry=p.id AND r.version=p.version AND r.revision IS p.draft_revision_id)",
+        `SELECT 1 FROM ec_posts p JOIN users u ON p.author_id=u.id WHERE (p.id=? OR p.slug=?)
+        AND (u.disabled=1 OR u.role<20 OR (u.role=20 AND NOT EXISTS(
+          SELECT 1 FROM ck_review r WHERE r.entry=p.id AND r.owner=u.id AND r.version=p.version AND r.revision IS p.draft_revision_id
+        )))`,
         publish[1],
         publish[1],
       ).first();
@@ -107,13 +110,32 @@ export const onRequest = defineMiddleware(async ({ request, url, redirect }, nex
       const route = api.split("/");
       if (route[0] === "content") {
         if (!["posts", "pages"].includes(route[1])) return deny();
+        if (route[3] === "references") return deny(404);
+        if (route[3] === "translations") {
+          if (route.length !== 4 || request.method !== "GET") return deny(404);
+          // Native translation lookup uses raw SQL outside the scoped query builder.
+          const table = "ec_" + route[1];
+          const { results } = await sql(
+            `SELECT coalesce(p.translation_group,p.id) AS groupId,t.id,t.locale,t.slug,t.status,t.updated_at AS updatedAt
+            FROM ${table} p JOIN ${table} t ON coalesce(t.translation_group,t.id)=coalesce(p.translation_group,p.id)
+            WHERE p.id=? AND p.author_id=? AND t.author_id=p.author_id
+              AND p.deleted_at IS NULL AND t.deleted_at IS NULL ORDER BY t.locale`,
+            route[2],
+            user.id,
+          ).all();
+          if (!results.length) return deny(404);
+          const translations = results.map(({ groupId, ...translation }) => translation);
+          return Response.json(
+            { success: true, data: { translationGroup: results[0].groupId, translations } },
+            { headers: { "cache-control": "private, no-store" } },
+          );
+        }
         if (
           route[2] &&
           !["trash", "authors"].includes(route[2]) &&
           !(await ownsEntry(user, route[1], route[2]))
         )
           return deny(404);
-        if (["references", "translations"].includes(route[3])) return deny(404);
       } else if (
         route[0] === "media" &&
         route[1] &&

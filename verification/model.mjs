@@ -19,10 +19,11 @@ function* successors(s) {
   }
   if (s.active) {
     yield ["disable", { ...s, active: false, review: -1 }];
+    if (s.review >= 0) yield ["retract", { ...s, review: -1 }];
     if (s.rev < 2) yield ["edit", { ...s, rev: s.rev + 1, review: -1 }];
     yield ["submit", { ...s, review: s.rev }];
     if (s.review === s.rev) yield ["publish", { ...s, live: s.rev, review: -1, translation: -1 }];
-  }
+  } else if (s.member !== -1) yield ["reactivate", { ...s, active: true }];
   if (s.live >= 0) {
     yield ["enqueue", { ...s, pending: s.live }];
     yield ["human", { ...s, human: true, translation: -1 }];
@@ -47,7 +48,8 @@ while (queue.length) {
     if (s.member !== -1) assert.equal(s.member, t.member);
     if (action === "publish") assert.ok(s.active && s.review === s.rev && t.live === s.review);
     if (!s.active) assert.ok(!["edit", "submit", "publish"].includes(action));
-    assert.ok(t.review < 0 || t.review === t.rev);
+    if (action === "reactivate" || action === "retract") assert.equal(t.review, -1);
+    assert.ok(t.review < 0 || (t.active && t.review === t.rev));
     assert.ok(t.translation < 0 || (!t.human && t.live === t.translation));
     queue.push(t);
   }

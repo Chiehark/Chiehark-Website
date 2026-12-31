@@ -34,8 +34,14 @@ test("another author's draft does not affect a member's list, dashboard, or revi
       });
       assert.equal(result.status, 201);
       const id = result.json.data.item.id;
-      for (const suffix of ["", "/revisions"])
+      for (const suffix of ["", "/revisions", "/translations"])
         assert.equal((await call(author, posts + "/" + id + suffix)).status, 404);
+      const own = await call(writer, posts + "/" + id + "/translations");
+      assert.equal(own.status, 200);
+      assert.deepEqual(
+        own.json.data.translations.map((entry) => entry.id),
+        [id],
+      );
       assert.deepEqual(await read(), before);
       await withRejection(id, "Private " + slug, async () => {
         const full = await call(admin, "/_emdash/api/dashboard");

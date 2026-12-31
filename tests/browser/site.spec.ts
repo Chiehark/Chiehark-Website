@@ -1,6 +1,13 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type BrowserContext } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
-import { login, origin, lastMail } from "../local.mjs";
+import { call, get, login, member, origin, lastMail } from "../local.mjs";
+
+async function signIn(context: BrowserContext, cookie: string) {
+  const i = cookie.indexOf("=");
+  await context.addCookies([
+    { url: origin, name: cookie.slice(0, i), value: cookie.slice(i + 1), httpOnly: true },
+  ]);
+}
 
 test("featured only once, filters survive language switch, theme survives reload", async ({
   page,
@@ -55,11 +62,7 @@ test("mobile navigation, reduced motion, contrast and keyboard access", async ({
 });
 
 test("same session on Account, Blog and EmDash, sign out revokes it", async ({ context, page }) => {
-  const cookie = await login("admin@example.test");
-  const i = cookie.indexOf("=");
-  await context.addCookies([
-    { url: origin, name: cookie.slice(0, i), value: cookie.slice(i + 1), httpOnly: true },
-  ]);
+  await signIn(context, await login("admin@example.test"));
   await page.goto("/account?lang=zh");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("个人信息");
   await page.goto("/account?tab=privacy&lang=zh");
@@ -168,11 +171,7 @@ test("virtual authenticator enrolls after verified email and signs in using a pa
       automaticPresenceSimulation: true,
     },
   });
-  const cookie = await login("admin@example.test"),
-    i = cookie.indexOf("=");
-  await context.addCookies([
-    { url: origin, name: cookie.slice(0, i), value: cookie.slice(i + 1), httpOnly: true },
-  ]);
+  await signIn(context, await login("admin@example.test"));
   await page.goto("/account?lang=zh&tab=security");
   const registered = page.waitForResponse((r) => r.url().endsWith("/passkey/verify-registration"), {
     timeout: 14000,
@@ -255,5 +254,72 @@ test("each feed contains only the four live articles with working localized link
       ["garden", "letter", "night", "sea"].map((slug) => origin + "/" + lang + "/posts/" + slug),
     );
     for (const url of data.links) expect((await page.request.get(url!)).status()).toBe(200);
+  }
+});
+
+test("native writer saves a private draft, submits a version and withdraws it from the editor queue", async ({
+  browser,
+  context,
+  page,
+}) => {
+  const admin = await login("admin@example.test");
+  await signIn(context, await member(admin, 20, "writer@example.test"));
+  const editor = await browser.newPage({ baseURL: origin });
+  await signIn(editor.context(), await member(admin, 40, "editor@example.test"));
+  const slug = "review-" + crypto.randomUUID(),
+    title = "编辑器试稿 " + slug.slice(-8);
+  const board = "/_emdash/admin/",
+    api = "/_emdash/api/content/posts";
+  await page.goto(board + "content/posts/new?locale=zh");
+  await expect(page.getByText("新建文章", { exact: true })).toBeVisible();
+  await expect(page.getByText(/修改后需要重新送审/)).toBeVisible();
+  await page.locator("#field-title").fill(title);
+  await page.locator('[contenteditable="true"]').first().fill("这篇文章尚未公开。");
+  await page.getByPlaceholder("my-post-slug").fill(slug);
+  const created = page.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === api,
+  );
+  await page.getByRole("button", { name: "保存草稿" }).click();
+  const res = await created;
+  expect(res.status()).toBe(201);
+  const { id, version } = (await res.json()).data.item;
+  const task = (p: typeof page) => p.locator("chiehark-tasks > div").filter({ hasText: title });
+  const leaveEditor = async (p: typeof page) => {
+    const locked = () => !!get("SELECT 1 FROM _emdash_entry_locks WHERE entry_id=?", id);
+    await expect.poll(locked).toBe(true);
+    await p.locator('aside a[href$="/admin/"], aside a[href$="/admin"]').first().click();
+    await expect.poll(locked).toBe(false);
+  };
+  try {
+    await expect(page).toHaveURL(new RegExp("/content/posts/" + id));
+    await expect(page.locator("#field-title")).toHaveValue(title);
+    await leaveEditor(page);
+    await expect(task(page)).toContainText("v" + version);
+    await editor.goto(board);
+    await expect(editor.locator("main")).toContainText("最近活动");
+    expect(
+      (await (await editor.request.get("/api/tasks")).json()).tasks.some(
+        (t: { id: string }) => t.id === id,
+      ),
+    ).toBe(false);
+    await task(page).getByRole("button", { name: "提交审核" }).click();
+    await expect(task(page)).toContainText("撤回送审");
+    await editor.reload();
+    await expect(task(editor)).toContainText("v" + version);
+    await task(editor).getByRole("link").click();
+    await expect(editor.locator("#field-title")).toHaveValue(title);
+    await expect(editor.locator('[contenteditable="true"]').first()).toContainText(
+      "这篇文章尚未公开。",
+    );
+    await leaveEditor(editor);
+    expect((await call("", "/zh/posts/" + slug)).status).toBe(404);
+    await task(page).getByRole("button", { name: "撤回送审" }).click();
+    await expect(task(page)).toContainText("提交审核");
+    const rejected = await call(admin, api + "/" + id + "/publish", {});
+    expect(rejected.status).toBe(409);
+    expect(rejected.json.error.code).toBe("RESUBMIT");
+  } finally {
+    await editor.close();
+    expect((await call(admin, api + "/" + id, undefined, "DELETE")).status).toBe(200);
   }
 });

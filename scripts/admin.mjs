@@ -62,7 +62,7 @@ insert(
 insert(
   app,
   "function NavMenuLink({ item, isActive }) {",
-  'import { navSymbol as ckNavSymbol, navLabel as ckLabel } from "/src/emdash/navigation.ts";\nfunction NavMenuLink({ item, isActive }) {',
+  'import { navSymbol as ckNavSymbol, navLabel as ckLabel } from "../../../../src/emdash/navigation.ts";\nfunction NavMenuLink({ item, isActive }) {',
 );
 insert(
   app,
@@ -97,4 +97,42 @@ insert(
   "function QuickActions({ manifest }) {",
   `function QuickActions({ manifest }) {
   manifest={...manifest,collections:Object.fromEntries(Object.entries(manifest.collections).map(([k,v])=>[k,{...v,labelSingular:ckLabel(v.labelSingular??v.label)}]))};`,
+);
+for (const [prop, expr, end = ","] of [
+  ["collectionLabel", "collectionConfig.label"],
+  ["label", "field.label ?? slug"],
+  ["label", "taxonomy.label", ",\n\t\t\tentryLocale: resolvedEntryLocale,"],
+  ["singularLabel", "taxonomy.labelSingular || taxonomy.label", "\n"],
+])
+  insert(app, prop + ": " + expr + end, prop + ": ckLabel(" + expr + ")" + end);
+insert(
+  app,
+  "const itemLabel = collectionLabel;",
+  `collectionLabel = ckLabel(collectionLabel);
+  const itemLabel = collectionLabel;
+  fields = React$1.useMemo(() => Object.fromEntries(
+    Object.entries(fields).map(([name,field])=>[name,{...field,label:ckLabel(field.label)}])
+  ),[fields]);`,
+);
+insert(
+  app,
+  "const collectionListLabel = manifest?.collections[collection]?.label ?? collectionLabel;",
+  "const collectionListLabel = ckLabel(manifest?.collections[collection]?.label ?? collectionLabel);",
+);
+insert(
+  app,
+  "function PublishingVersionRelationship({ publishingState,",
+  "function PublishingVersionRelationship({ reviewRequired, publishingState,",
+);
+insert(
+  app,
+  "jsx(PublishingVersionRelationship, {",
+  'jsx(PublishingVersionRelationship, { reviewRequired: collection==="posts" && currentUser?.role===20,',
+);
+insert(
+  app,
+  "description: isNew ? _t({",
+  `description: reviewRequired ? (locale.startsWith("zh")
+    ? "保存后，请在仪表板的「我的草稿」中提交审核。修改后需要重新送审。"
+    : "After saving, submit this version for review in My drafts on the dashboard. Resubmit after editing.") : isNew ? _t({`,
 );

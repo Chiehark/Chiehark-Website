@@ -73,6 +73,13 @@ test("invitation, revocation, private publishing and both locales share the disc
   );
   const profile = await call(writer, "/_emdash/api/auth/me");
   const writerId = profile.json.data.id;
+  const submit = () =>
+    me(writer, {
+      op: "review",
+      id,
+      version: get("SELECT version FROM ec_posts WHERE id=?", id).version,
+    });
+  assert.equal((await submit()).status, 200);
   const demotion = await verify(admin, adminEmail, {
     op: "member",
     id: writerId,
@@ -81,12 +88,16 @@ test("invitation, revocation, private publishing and both locales share the disc
   });
   assert.equal(demotion.status, 200);
   assert.equal((await call(writer, url)).status, 403);
+  assert.equal(get("SELECT 1 FROM ck_review WHERE entry=?", id), undefined);
+  assert.equal((await call(editor, url + "/publish", {})).status, 409);
   assert.equal(
     (await verify(admin, adminEmail, { op: "member", id: writerId, role: 20, disabled: false }))
       .status,
     200,
   );
   assert.equal((await call(writer, url)).status, 200);
+  assert.equal((await call(editor, url + "/publish", {})).json.error.code, "RESUBMIT");
+  assert.equal((await submit()).status, 200);
   assert.equal((await call(admin, url, undefined, "DELETE")).status, 200);
   const saved = { op: "preference", lang: "en", theme: "dark" };
   assert.equal((await me(reader, saved)).status, 200);
