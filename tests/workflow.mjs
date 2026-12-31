@@ -124,6 +124,22 @@ test("all four independent retention choices anonymize identity and preserve oth
       const parent = get("SELECT id FROM _emdash_comments WHERE body=?", slug).id;
       const reply = uid();
       assert.equal((await me(admin, { op: "comment", article, parent, body: reply })).status, 200);
+      const garden = get(
+        "SELECT translation_group FROM ec_posts WHERE slug='garden' AND locale='zh'",
+      ).translation_group;
+      const save = async (article, saved) =>
+        assert.equal((await me(user, { op: "save", article, saved })).status, 200);
+      await save(article, true);
+      const one = (await me(user, { op: "impact" })).json;
+      const version = { op: "delete", snapshot: one.snapshot, keepPosts, keepComments };
+      assert.equal((await me(user, version)).json.confirm, true);
+      const code = lastMail(email).split("\n")[1];
+      await save(article, false);
+      await save(garden, true);
+      const two = (await me(user, { op: "impact" })).json;
+      assert.equal(one.saved, two.saved);
+      assert.notEqual(one.snapshot, two.snapshot);
+      assert.equal((await me(user, { ...version, code })).status, 409);
       const { snapshot } = (await me(user, { op: "impact" })).json;
       const deletion = await verify(user, email, {
         op: "delete",

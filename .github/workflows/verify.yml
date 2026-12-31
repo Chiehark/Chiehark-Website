@@ -17,10 +17,12 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      - run: npm run check:public
       - run: npm run typecheck
       - run: npm test
       - run: npm run verify
       - run: npm run build
+      - run: npm run scheduled
       - run: npm run count
       - run: npx playwright install --with-deps chromium
       - run: npm run local:preview

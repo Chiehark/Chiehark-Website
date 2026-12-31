@@ -404,9 +404,9 @@ const opts = Object.keys(roles).map(Number);
       </section>
     </div>
   )}
-  <dialog id="verify">
+  <dialog id="verify" aria-labelledby="verify-title">
     <form method="dialog" class="stack">
-      <h3>{t("再次验证身份", "Verify your identity")}</h3>
+      <h1 id="verify-title">{t("再次验证身份", "Verify your identity")}</h1>
       <p>
         {t(
           "输入发到当前邮箱的验证码。验证码仅用于此次操作，5 分钟内有效。",
@@ -415,7 +415,7 @@ const opts = Object.keys(roles).map(Number);
       </p>
       <label>
         {t("当前邮箱验证码", "Current email code")}
-        <input name="code" required autocomplete="one-time-code" maxlength="16" />
+        <input name="code" required autofocus autocomplete="one-time-code" maxlength="16" />
       </label>
       <label id="new-code">
         {t("新邮箱验证码", "New email code")}

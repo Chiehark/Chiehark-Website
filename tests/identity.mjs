@@ -1,4 +1,5 @@
 import test from "node:test";
+import * as fc from "fast-check";
 import assert from "node:assert/strict";
 import { call, requestLink, login, me, lastMail, get, origin } from "./local.mjs";
 
@@ -32,6 +33,24 @@ test("one verification token takes effect at most once, public registration stay
   assert.equal(get("SELECT id FROM users WHERE email=?", email2).id, before.id);
   assert.equal(get("SELECT id FROM user WHERE email=?", email), undefined);
   assert.equal((await me(cookie, { op: "preference", lang: "zh" })).status, 200);
+  await fc.assert(
+    fc.asyncProperty(fc.uuid(), async (id) => {
+      const target = { op: "unlink", id };
+      const first = await me(cookie, target);
+      const old = lastMail(email2).split("\n")[1];
+      const second = await me(cookie, target);
+      const latest = lastMail(email2).split("\n")[1];
+      assert.equal(first.status, 200);
+      assert.equal(second.status, 200);
+      assert.equal((await me(cookie, { ...target, code: old })).status, 403);
+      assert.equal(
+        (await me(cookie, { op: "cancelConfirmation", challenge: second.json.challenge })).status,
+        200,
+      );
+      assert.equal((await me(cookie, { ...target, code: latest })).status, 403);
+    }),
+    { seed: 551, numRuns: 5 },
+  );
   const remove = {
     op: "delete",
     keepComments: false,

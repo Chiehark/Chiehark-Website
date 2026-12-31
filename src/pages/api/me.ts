@@ -143,6 +143,14 @@ export const POST: APIRoute = async ({ request }) => {
       }
       case "cancelInvite":
         return update("DELETE FROM ck_invite WHERE email=? AND claimed IS NULL", a.email);
+      case "cancelConfirmation":
+        await sql(
+          "DELETE FROM ck_confirmation WHERE user_id=? AND session_id=? AND substr(operation,1,65)=?",
+          id,
+          me.sessionId,
+          a.challenge + ":",
+        ).run();
+        return done(1);
       case "member": {
         const result = await batch(
           sql(

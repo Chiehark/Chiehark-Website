@@ -136,7 +136,15 @@
   border-radius: 28px;
   width: min(90%, 460px);
 }
+.account dialog h1 {
+  font-size: 24px;
+}
+dialog:modal {
+  overscroll-behavior: contain;
+}
 dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: #1a111875;
 }
 .account output {

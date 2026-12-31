@@ -1,17 +1,34 @@
 import { sql, rows, batch } from "./db";
 import { digest } from "./confirmation";
-const counts = `SELECT (SELECT count(*) FROM ec_posts WHERE author_id=?1 AND status='published' AND deleted_at IS NULL) AS posts,
+// A changed selection can contain the same number of items. Compare identities
+// and revision markers again inside the deletion batch, before any writes.
+const inventory = `json_array(
+ (SELECT json_group_array(json_array(id,version,status,updated_at,draft_revision_id,live_revision_id,deleted_at) ORDER BY id) FROM ec_posts WHERE author_id=?1),
+ (SELECT json_group_array(json_array(id,version,status,updated_at,draft_revision_id,live_revision_id,deleted_at) ORDER BY id) FROM ec_pages WHERE author_id=?1),
+ (SELECT json_group_array(json_array(id,status,updated_at) ORDER BY id) FROM _emdash_comments WHERE author_user_id=?1),
+ (SELECT json_group_array(json_array(id,content_hash) ORDER BY id) FROM media WHERE author_id=?1),
+ (SELECT json_group_array(article ORDER BY article) FROM ck_saved WHERE user_id=?1))`;
+async function inspect(id: string) {
+  const data = await sql(
+    `SELECT ${inventory} refs,
+ (SELECT count(*) FROM ec_posts WHERE author_id=?1 AND status='published' AND deleted_at IS NULL) AS posts,
  (SELECT count(*) FROM ec_pages WHERE author_id=?1 AND status='published' AND deleted_at IS NULL) AS pages,
  (SELECT count(*) FROM _emdash_comments WHERE author_user_id=?1) AS comments,
  (SELECT count(*) FROM ec_posts WHERE author_id=?1)+(SELECT count(*) FROM ec_pages WHERE author_id=?1) AS entries,
  (SELECT count(*) FROM media WHERE author_id=?1) AS media,
- (SELECT count(*) FROM ck_saved WHERE user_id=?1) AS saved`;
-export async function impact(id: string) {
-  const data = await sql(counts, id).first<
-    Record<"posts" | "pages" | "comments" | "media" | "entries" | "saved", number>
+ (SELECT count(*) FROM ck_saved WHERE user_id=?1) AS saved`,
+    id,
+  ).first<
+    Record<"posts" | "pages" | "comments" | "media" | "entries" | "saved", number> & {
+      refs: string;
+    }
   >();
   if (!data) throw Error("Missing data");
-  return { ...data, snapshot: await digest(JSON.stringify(data)) };
+  const { refs, ...counts } = data;
+  return { refs, preview: { ...counts, snapshot: await digest(JSON.stringify([id, refs])) } };
+}
+export async function impact(id: string) {
+  return (await inspect(id)).preview;
 }
 export async function personal(id: string) {
   const selects = {
@@ -38,19 +55,14 @@ export async function erase(
   keepComments: boolean,
   snapshot: string,
 ) {
-  const now = await impact(id);
-  if (now.snapshot !== snapshot) return false;
+  const { preview, refs } = await inspect(id);
+  if (preview.snapshot !== snapshot) return false;
   // The unique options key turns a stale preview into an atomic rollback.
   const ops = [
     sql(
-      `INSERT INTO options(name,value) SELECT 'emdash:setup_complete','true' FROM (${counts}) WHERE posts!=?2 OR pages!=?3 OR comments!=?4 OR entries!=?5 OR media!=?6 OR saved!=?7`,
+      `INSERT INTO options(name,value) SELECT 'emdash:setup_complete','true' WHERE ${inventory}!=?2`,
       id,
-      now.posts,
-      now.pages,
-      now.comments,
-      now.entries,
-      now.media,
-      now.saved,
+      refs,
     ),
     sql(
       "UPDATE users SET disabled=1,role=10,email=?||'@deleted.invalid',name='Anonymous',avatar_url=NULL,data=NULL WHERE id=?",

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
-import { login, origin } from "../local.mjs";
+import { login, origin, lastMail } from "../local.mjs";
 
 test("featured only once, filters survive language switch, theme survives reload", async ({
   page,
@@ -59,7 +59,30 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
     { url: origin, name: cookie.slice(0, i), value: cookie.slice(i + 1), httpOnly: true },
   ]);
   await page.goto("/account?lang=zh");
-  await expect(page.locator("h1")).toHaveText("个人信息");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("个人信息");
+  await page.goto("/account?tab=privacy&lang=zh");
+  const button = page.locator("[data-op=export] button");
+  for (const close of ["keyboard", "cancel"]) {
+    await button.click();
+    const modal = page.getByRole("dialog", { name: "再次验证身份" });
+    await expect(modal).toBeVisible();
+    const code = lastMail("admin@example.test").split("\n")[1];
+    expect(code?.length).toBe(16);
+    const cancelled = page.waitForResponse(
+      (r) => r.url().endsWith("/api/me") && r.request().postDataJSON()?.op === "cancelConfirmation",
+      { timeout: 3000 },
+    );
+    if (close === "keyboard") await page.keyboard.press("Escape");
+    else await modal.getByText("取消").click();
+    expect((await cancelled).status()).toBe(200);
+    await expect(button).toBeFocused();
+    await expect(button).toBeEnabled();
+    expect(
+      (
+        await page.request.post("/api/me", { headers: { origin }, data: { op: "export", code } })
+      ).status(),
+    ).toBe(403);
+  }
   await page.goto("/zh/posts/letter");
   await expect(page.locator("#save")).toBeVisible();
   await page.goto("/_emdash/admin/");
@@ -110,7 +133,7 @@ test("verified email can enroll a device and use the passkey after sign-out", as
   await expect(page.getByRole("link", { name: "登录" })).toBeVisible();
   await page.goto("/account?lang=zh");
   await page.locator("[data-sign-key]").click();
-  await expect(page.locator("h1")).toHaveText("个人信息", { timeout: 12000 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("个人信息", { timeout: 12000 });
   await control.send("WebAuthn.disable");
 });
 

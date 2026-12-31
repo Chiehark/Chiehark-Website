@@ -72,15 +72,20 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(
   };
 }
 const dialog = document.querySelector<HTMLDialogElement>("#verify")!;
-async function verify(second: boolean) {
+async function verify(second: boolean, destructive: boolean) {
   const form = dialog.querySelector("form")!;
   form.reset();
   dialog.returnValue = "";
+  form.querySelector<HTMLInputElement>("[name=code]")!.autofocus = !destructive;
+  form.querySelector<HTMLButtonElement>("[value=cancel]")!.autofocus = destructive;
   dialog.querySelector<HTMLElement>("#new-code")!.hidden = !second;
   form.querySelector<HTMLInputElement>("[name=newCode]")!.required = second;
   dialog.showModal();
   await new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
-  return dialog.returnValue === "confirm" ? Object.fromEntries(new FormData(form)) : null;
+  const result = dialog.returnValue === "confirm" ? Object.fromEntries(new FormData(form)) : null;
+  dialog.returnValue = "";
+  form.reset();
+  return result;
 }
 for (const form of document.querySelectorAll<HTMLFormElement>("form[data-op]")) {
   const op = form.dataset.op!;
@@ -97,17 +102,22 @@ for (const form of document.querySelectorAll<HTMLFormElement>("form[data-op]")) 
   }
   form.onsubmit = async (e) => {
     e.preventDefault();
+    if (form.ariaBusy === "true") return;
     const values: Record<string, unknown> = Object.fromEntries(new FormData(form));
     if (op === "member") values.disabled = !!values.disabled;
     if (op === "delete")
       for (const k of ["keepPosts", "keepComments"]) values[k] = values[k] === "yes";
     const submit = form.querySelector("button")!;
-    submit.disabled = true;
+    form.ariaBusy = "true";
+    submit.setAttribute("aria-disabled", "true");
     try {
       let data = await request(op, values);
       if (data.confirm) {
-        const proof = await verify(!!data.second);
-        if (!proof) return;
+        const proof = await verify(!!data.second, op === "delete");
+        if (!proof) {
+          await request("cancelConfirmation", { challenge: data.challenge });
+          return;
+        }
         data = await request(op, { ...values, ...proof });
       }
       if (op === "export") {
@@ -126,7 +136,8 @@ for (const form of document.querySelectorAll<HTMLFormElement>("form[data-op]")) 
     } catch (err) {
       feedback(err);
     } finally {
-      submit.disabled = false;
+      submit.removeAttribute("aria-disabled");
+      form.ariaBusy = "false";
     }
   };
 }

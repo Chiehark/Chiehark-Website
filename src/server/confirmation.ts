@@ -33,13 +33,13 @@ export async function confirm(user: Viewer, action: Action, code?: string, newCo
     }
     await batch(
       sql(
-        "DELETE FROM ck_confirmation WHERE session_id=? AND operation LIKE ?",
+        "DELETE FROM ck_confirmation WHERE session_id=? AND substr(operation,1,65)=?",
         user.sessionId,
-        op + ":%",
+        op + ":",
       ),
       ...checks,
     );
-    return Response.json({ confirm: true, second: action.op === "email" });
+    return Response.json({ confirm: true, challenge: op, second: action.op === "email" });
   }
   const consume = async (value: string, email: string) =>
     sql(

@@ -33,6 +33,7 @@ export const action = z.discriminatedUnion("op", [
   form("withdraw", { id }),
   form("invite", { email, role }),
   form("cancelInvite", { email }),
+  form("cancelConfirmation", { challenge: z.string().regex(/^[a-f0-9]{64}$/) }),
   form("member", { id, role, disabled: z.boolean() }),
   form("revoke", { id }),
   form("passkey", { id }),
