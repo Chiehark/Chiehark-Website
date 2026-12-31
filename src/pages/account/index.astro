@@ -3,13 +3,15 @@ import Base from "../../layouts/Base.astro";
 import Icon from "../../components/Icon.astro";
 import { viewer, providers } from "../../server/auth";
 import { language } from "../../server/posts";
+import { preferences } from "../../utils/preferences";
 import { roleName, roles } from "../../server/policy";
 import { rows } from "../../server/db";
 import { impact } from "../../server/lifecycle";
 import "../../styles/account.css";
 const me = await viewer(Astro.request);
 const params = Astro.url.searchParams;
-const lang = language(params.get("lang") || me?.lang || Astro.cookies.get("lang")?.value);
+const saved = preferences(me, Astro.cookies);
+const lang = language(params.get("lang") || saved.lang);
 const zh = lang === "zh";
 const t = (a: string, b: string) => (zh ? a : b);
 const tabs = [
@@ -195,10 +197,7 @@ const opts = Object.keys(roles).map(Number);
                 </span>
                 <select name="theme">
                   {["system", "light", "dark"].map((v, i) => (
-                    <option
-                      value={v}
-                      selected={v === (me.theme || Astro.cookies.get("theme")?.value || "system")}
-                    >
+                    <option value={v} selected={v === saved.theme}>
                       {(zh ? ["跟随系统", "浅色", "深色"] : ["System", "Light", "Dark"])[i]}
                     </option>
                   ))}

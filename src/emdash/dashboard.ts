@@ -116,10 +116,9 @@ class Preferences extends HTMLElement {
     ]) {
       theme.add(new Option(label, value));
     }
-    theme.value = localStorage.getItem("emdash-theme") || "system";
+    theme.value = document.documentElement.dataset.preference || "system";
     theme.onchange = async () => {
       await request("preference", { theme: theme.value });
-      localStorage.setItem("emdash-theme", theme.value);
       document.cookie = "theme=" + theme.value + "; Path=/; Max-Age=31536000; SameSite=Lax";
       location.reload();
     };

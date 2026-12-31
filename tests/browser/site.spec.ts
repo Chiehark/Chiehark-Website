@@ -87,8 +87,33 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
   }
   await page.goto("/zh/posts/letter");
   await expect(page.locator("#save")).toBeVisible();
+  const update = await page.request.post("/api/me", {
+    headers: { origin },
+    data: { op: "preference", lang: "zh", theme: "dark" },
+  });
+  expect(update.ok()).toBeTruthy();
+  await context.addCookies(
+    ["lang", "emdash-locale", "theme"].map((name) => ({
+      url: origin,
+      name,
+      value: name === "theme" ? "light" : "en",
+    })),
+  );
+  await page.evaluate(() => localStorage.setItem("emdash-theme", "light"));
+  await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/_emdash/admin/");
   await expect(page.locator("chiehark-tasks")).toContainText("成员与邀请");
+  const root = page.locator("html");
+  const theme = page.locator("chiehark-preferences select");
+  await expect(root).toHaveAttribute("data-mode", "dark");
+  await expect(theme).toHaveValue("dark");
+  await theme.selectOption("system");
+  await expect(root).toHaveAttribute("data-mode", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(root).toHaveAttribute("data-mode", "dark");
+  await page.reload();
+  await expect(theme).toHaveValue("system");
+  await expect(root).toHaveAttribute("data-mode", "dark");
   await expect(page.locator("main")).toContainText("最近活动");
   const posts = page.locator('aside a[href$="/content/posts"]');
   await expect(posts).toHaveText("文章");
@@ -97,6 +122,19 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
   await page.locator("chiehark-preferences button").click();
   await expect(page.locator("chiehark-tasks")).toContainText("Members & invitations");
   await expect(posts).toHaveText("Posts");
+  for (const width of [320, 390, 767, 768, 960, 961, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("header")
+            .first()
+            .evaluate((el) => el.scrollWidth - el.clientWidth),
+        { message: "Dashboard header at " + width },
+      )
+      .toBeLessThanOrEqual(0);
+  }
   await page.locator("chiehark-preferences button").click();
   await expect(page.locator("chiehark-tasks")).toContainText("成员与邀请");
   const board = await (await page.request.get("/_emdash/api/dashboard")).json();

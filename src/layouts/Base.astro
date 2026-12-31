@@ -1,6 +1,7 @@
 ---
 import Icon from "../components/Icon.astro";
 import { viewer } from "../server/auth";
+import { preferences } from "../utils/preferences";
 import "../styles/site.css";
 const { title, lang = "zh", account = false, description, canonical, alternate } = Astro.props;
 const user = await viewer(Astro.request);
@@ -14,7 +15,7 @@ else
   changeLang.pathname = /^\/(zh|en)(\/|$)/.test(url.pathname)
     ? url.pathname.replace(/^\/(zh|en)/, "/" + other)
     : "/" + other + "/";
-const theme = user?.theme || Astro.cookies.get("theme")?.value || "system";
+const { theme } = preferences(user, Astro.cookies);
 const name = "Chiehark " + (account ? "Account" : "Blog");
 const acc = "/account?lang=" + lang;
 const home = "/" + lang + "/";

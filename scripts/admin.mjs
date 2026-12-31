@@ -7,6 +7,26 @@ function insert(file, match, replacement) {
 }
 const app = "node_modules/@emdash-cms/admin/dist/App-CzCTTtxf.js";
 const shell = "node_modules/emdash/src/astro/routes/admin.astro";
+// Use the same identity and preference priority for the shell and React hydration.
+insert(
+  shell,
+  "const resolvedLocale = resolveLocale(Astro.request);",
+  `import { viewer } from "/src/server/auth.ts";
+import { preferences } from "/src/utils/preferences.ts";
+const saved = preferences(await viewer(Astro.request), Astro.cookies);
+const resolvedLocale = saved.lang === "en" ? "en" : "zh-CN";`,
+);
+insert(shell, 'data-theme="classic">', 'data-theme="classic" data-preference={saved.theme}>');
+insert(
+  shell,
+  'const storedPreference = localStorage.getItem("emdash-theme");',
+  "const storedPreference = document.documentElement.dataset.preference;",
+);
+insert(
+  app,
+  "const stored = localStorage.getItem(STORAGE_KEY);",
+  "const stored = document.documentElement.dataset.preference;",
+);
 // Client navigation inside EmDash doesn't go through the server's account redirects.
 insert(
   app,

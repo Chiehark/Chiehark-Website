@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import * as fc from "fast-check";
 import { segments, translatePost } from "../src/server/translate";
+import { preferences } from "../src/utils/preferences";
 import { permitted, action, sensitive } from "../src/server/policy";
 import { ownerScope, ownerPredicate, scope } from "../src/emdash/scope";
 import {
@@ -15,6 +16,24 @@ import {
 } from "kysely";
 
 const seed = 16437;
+test("saved language and appearance always override stale device settings independently", () => {
+  fc.assert(
+    fc.property(
+      fc.constantFrom("light", "dark", "system"),
+      fc.constantFrom("zh", "en"),
+      fc.oneof(fc.string(), fc.constantFrom("en", "zh", "light", "dark", "system")),
+      (theme, lang, stale) => {
+        const cookies = { get: () => ({ value: stale }) };
+        expect(preferences({ lang, theme }, cookies)).toEqual({ lang, theme });
+        expect(preferences({ theme: null, lang }, cookies).theme).toBe(
+          ["light", "dark"].includes(stale) ? stale : "system",
+        );
+        expect(preferences(null, cookies).lang).toBe(stale === "en" ? "en" : "zh");
+      },
+    ),
+    { seed: 5384, numRuns: 100 },
+  );
+});
 function fixture() {
   const db = new DatabaseSync(":memory:");
   db.exec(
