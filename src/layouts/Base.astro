@@ -1,4 +1,6 @@
 ---
+import { getSiteSettings } from "emdash";
+import { socialProfiles } from "../utils/social";
 import { blog, accountHome, isSite } from "../utils/origins";
 import Avatar from "../components/Avatar.astro";
 import Icon from "../components/Icon.astro";
@@ -13,8 +15,10 @@ const {
   canonical,
   alternate,
   login,
+  showFeed = true,
 } = Astro.props;
-const user = await viewer(Astro.request);
+const [user, settings] = await Promise.all([viewer(Astro.request), getSiteSettings()]);
+const profiles = socialProfiles(settings.social);
 const zh = lang === "zh",
   other = zh ? "en" : "zh";
 const url = Astro.url;
@@ -36,6 +40,8 @@ const home = (deployed && account ? blog : "") + "/" + lang + "/";
 const archive = home + "articles/";
 const atHome = !account && url.pathname === home;
 const dashboard = deployed ? blog + "/" + lang + "/admin/" : "/_emdash/admin/";
+const sourceLabel = zh ? "项目源码" : "Source code";
+const searchLabel = zh ? "搜索文章" : "Search articles";
 const feed = (deployed ? blog : "") + "/rss.xml?lang=" + lang;
 const logo = import.meta.env.PUBLIC_CK_PRIVATE_LOGO === "1" ? "/brand/logo.png" : "/mark.svg";
 const themes = [
@@ -94,13 +100,8 @@ const themes = [
           ) : (
             atHome && (
               <nav aria-label={zh ? "博客导航" : "Blog navigation"}>
-                <a
-                  class="round find"
-                  aria-label={zh ? "搜索文章" : "Search articles"}
-                  href={archive}
-                >
+                <a class="round" aria-label={searchLabel} title={searchLabel} href={archive}>
                   <Icon name="search" />
-                  <span>{zh ? "搜索文章" : "Search articles"}</span>
                 </a>
               </nav>
             )
@@ -183,21 +184,38 @@ const themes = [
       <slot />
     </main>
     <footer class="site-foot">
-      <div class="row spread foot-row">
+      <div class="foot-row">
         <small>© {new Date().getFullYear()} Chiehark</small>
+        {profiles.length > 0 && (
+          <nav class="social" aria-label={zh ? "社交媒体" : "Social profiles"}>
+            {profiles.map(({ name, href }) => (
+              <a href={href} rel="me noopener noreferrer">
+                {name}
+              </a>
+            ))}
+          </nav>
+        )}
         <div class="foot-links row">
-          {!account && !atHome && (
-            <a href={feed}>
+          {!account && showFeed && (
+            <a href={feed} class="round" aria-label="RSS" title="RSS">
               <Icon name="rss_feed" />
-              RSS
             </a>
           )}
-          <a href="https://github.com/Chiehark/Chiehark-Website">
+          <a
+            class="round"
+            href="https://github.com/Chiehark/Chiehark-Website"
+            title={sourceLabel}
+            aria-label={sourceLabel}
+          >
             <Icon name="code" />
-            GitHub
           </a>
           {!account && !atHome && (
-            <a class="round" href="#top" aria-label={zh ? "返回顶部" : "Back to top"}>
+            <a
+              class="round"
+              href="#top"
+              title={zh ? "返回顶部" : "Back to top"}
+              aria-label={zh ? "返回顶部" : "Back to top"}
+            >
               <Icon name="arrow_upward" />
             </a>
           )}

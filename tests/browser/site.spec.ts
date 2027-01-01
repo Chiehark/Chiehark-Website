@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { encode } from "fast-png";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
@@ -53,6 +54,12 @@ test("mobile navigation, reduced motion, contrast and keyboard access", async ({
     expect(await page.locator("main").evaluate((el) => getComputedStyle(el).animationName)).toBe(
       "none",
     );
+    await expect(page.locator("[data-language]")).toHaveCSS("transition-duration", "0s");
+    await page.locator("[popovertarget=appearance]").click();
+    await expect(page.locator("#appearance")).toHaveCSS("opacity", "1");
+    await expect(page.locator("#appearance")).toHaveCSS("transition-duration", "0s");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#appearance")).toBeHidden();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
@@ -120,6 +127,18 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
       return [css.color, css.backgroundColor, css.fontFamily];
     });
     expect(colors[0]).not.toEqual(colors[1]);
+    const dark = (await root.getAttribute("data-mode")) === "dark";
+    expect(colors.slice(0, 2)).toEqual(
+      dark ? ["rgb(71, 24, 45)", "rgb(255, 177, 207)"] : ["rgb(255, 255, 255)", "rgb(145, 51, 91)"],
+    );
+    const glyph = page.locator("chiehark-tasks h2 svg");
+    await expect(glyph).toBeVisible();
+    expect(
+      await glyph.evaluate(
+        (el) => el.clientWidth - 2 * parseFloat(getComputedStyle(el).paddingLeft),
+      ),
+    ).toBe(20);
+    await expect(compose).toHaveCSS("font-size", "14px");
     expect(colors[2]).toContain("Google Sans");
   };
   await checkToolbar();
@@ -162,6 +181,40 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
   }
   await page.locator("chiehark-preferences button").click();
   await expect(page.locator("chiehark-tasks")).toContainText("成员与邀请");
+  await posts.click();
+  const status = page.getByRole("combobox", { name: "按状态筛选" });
+  await expect(status).toBeVisible();
+  const tabs = page.getByRole("tablist").first();
+  for (const width of [
+    320,
+    390,
+    600,
+    768,
+    ...(await fc.sample(fc.integer({ min: 320, max: 1440 }), { seed: 5302, numRuns: 5 })),
+    1440,
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(() =>
+        page
+          .locator("main")
+          .first()
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      )
+      .toBeLessThanOrEqual(0);
+    for (const control of [status, tabs, page.getByRole("searchbox").first().locator("..")]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await status.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox").getByRole("option").first()).toBeVisible();
+  await expect(page.getByRole("listbox").getByRole("option").first()).toHaveCSS(
+    "font-size",
+    "14px",
+  );
+  await page.keyboard.press("Escape");
+  await expect(status).toBeFocused();
   const board = await (await page.request.get("/_emdash/api/dashboard")).json();
   await page.locator('aside a[href$="/users"]').click();
   await expect(page).toHaveURL("/account?tab=members");
@@ -239,6 +292,29 @@ test("controls stay in place across responsive widths and language switches reta
               ),
           );
         expect(motion.filter(Boolean), path + " interactive container must not slide").toEqual([]);
+      }
+    }
+  }
+  for (const lang of ["zh", "en"]) {
+    await page.goto("/" + lang + "/articles/");
+    for (const size of [16, 20, 24]) {
+      await page.locator("html").evaluate((e, n) => (e.style.fontSize = n + "px"), size);
+      for (const width of [320, 390, 820]) {
+        await page.setViewportSize({ width, height: 820 });
+        const controls = page.locator(".search button,.search select,.signin, .site-foot small");
+        for (const c of await controls.all())
+          await expect(c).toHaveCSS("font-size", size * 0.875 + "px");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        await page.locator("[popovertarget=appearance]").click();
+        const menu = page.locator("#appearance");
+        await expect(menu).toBeVisible();
+        await expect
+          .poll(() => menu.evaluate((e) => e.getBoundingClientRect().left))
+          .toBeGreaterThanOrEqual(0);
+        await page.keyboard.press("Escape");
+        await expect(menu).toBeHidden();
       }
     }
   }

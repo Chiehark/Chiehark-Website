@@ -190,13 +190,17 @@ const oldBrand = 'jsxs(Fragment, {children:[jsx("chiehark-brand",{}),jsx(AdminBr
 if (readFileSync(app, "utf8").includes(oldBrand))
   insert(app, oldBrand, "jsx(AdminBreadcrumbs, { /* native */ })");
 const glyph = (name) => 'jsx("chiehark-symbol", {icon:"' + name + '"})';
-for (const [icon, name, after] of [
-  ["Plus", "add", "children: config.labelSingular ?? config.label"],
-  ["Upload", "upload_file", "children: _t5({"],
-]) {
-  const tail = ",\n\t\t\t\t" + after;
-  insert(app, "jsx(" + icon + ', { "aria-hidden": "true" })' + tail, glyph(name) + tail);
-}
+const pageAction = ",\n\t\t\t\tchildren: config.labelSingular ?? config.label";
+insert(app, 'jsx(Plus, { "aria-hidden": "true" })' + pageAction, glyph("add") + pageAction);
+const uploadMedia =
+  'children: _t5({\n\t\t\t\t\tid: "xfvWkE",\n\t\t\t\t\tmessage: "Upload Media"\n\t\t\t\t})';
+const uploadAction = ",\n\t\t\t\t" + uploadMedia;
+insert(
+  app,
+  'jsx(Upload, { "aria-hidden": "true" })' + uploadAction,
+  glyph("upload_file") + ',\n\t\t\t\tchildren: ckLabel("Upload")',
+  glyph("upload_file") + uploadAction,
+);
 insert(
   app,
   'jsx(ArrowSquareOut, {\n\t\t\t\t\t\t\tclassName: "h-4 w-4 sm:me-1",\n\t\t\t\t\t\t\t"aria-hidden": "true"\n\t\t\t\t\t\t})',
@@ -231,3 +235,21 @@ insert(
   'basepath: "/_emdash/admin",',
   'basepath: location.pathname.match(/^\\/(?:zh|en)\\/admin(?:\\/|$)/)?.[0].replace(/\\/$/,"") ?? "/_emdash/admin",',
 );
+
+// Keep the exact build accessible on hover and the site link named when compact.
+const version =
+  "formatAdminVersion(manifest.version, manifest.commit, manifest.admin?.footerLabel)";
+insert(
+  app,
+  "children: " + version,
+  "title: " +
+    version +
+    ", children: formatAdminVersion(manifest.version, null, manifest.admin?.footerLabel)",
+);
+const siteLabel =
+  '"aria-label": _t({\n\t\t\t\t\t\t\tid: "4/SFQS",\n\t\t\t\t\t\t\tmessage: "View Site"\n\t\t\t\t\t\t})';
+insert(app, siteLabel, siteLabel + ', title: _t({id:"4/SFQS",message:"View Site"})');
+
+const addEntry =
+  'icon: /* @__PURE__ */ jsx(Plus, {}),\n\t\t\t\t\tchildren: _t({\n\t\t\t\t\t\tid: "ApsD9J",\n\t\t\t\t\t\tmessage: "Add New"\n\t\t\t\t\t})';
+insert(app, addEntry, "icon: " + glyph("add") + ', children: ckLabel("New")');

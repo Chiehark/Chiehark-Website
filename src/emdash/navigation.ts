@@ -3,6 +3,8 @@ import symbols from "../components/symbols.json";
 
 // Only translate the default display labels. Never write them into the CMS schema.
 const labels: Record<string, string> = {
+  New: "新建",
+  Upload: "上传",
   Pages: "页面",
   Page: "页面",
   Posts: "文章",

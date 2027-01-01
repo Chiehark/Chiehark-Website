@@ -11,7 +11,7 @@ const lead = entries[0]?.featured ? entries.shift() : null;
 const recent = entries.slice(0, 6);
 ---
 
-<Base title="Chiehark Blog" lang={lang}>
+<Base title="Chiehark Blog" lang={lang} showFeed={!!lead || entries.length > 0}>
   {lead && (
     <a class="lead" href={link(lang, lead)}>
       <div class="copy">
@@ -36,12 +36,11 @@ const recent = entries.slice(0, 6);
   {!entries.length && !lead ? (
     <section class="lead welcome-post">
       <div class="copy">
-        <div class="eyebrow">
-          <Icon name="local_florist_filled" size={24} />
-          {zh ? "欢迎来到" : "Welcome to"}
-        </div>
-        <h1>Chiehark Blog</h1>
-        <p>{zh ? "第一篇文章正在准备中，欢迎订阅。" : "The first story is on its way."}</p>
+        <h1>
+          Chiehark Blog
+          <Icon name="local_florist_filled" />
+        </h1>
+        <p>{zh ? "第一篇文章正在准备中。" : "The first story is on its way."}</p>
         <a class="action" href={"/rss.xml?lang=" + lang}>
           <Icon name="rss_feed" size={21} />
           {zh ? "订阅 RSS" : "Subscribe via RSS"}

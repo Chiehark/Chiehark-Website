@@ -58,13 +58,6 @@ class Tasks extends HTMLElement {
       header.appendChild(members);
     }
     this.appendChild(header);
-    if (!tasks.length)
-      this.appendChild(
-        element(
-          "p",
-          t("没有待处理的发布或翻译任务。", "No publication or translation issues to review."),
-        ),
-      );
     for (const item of tasks) {
       const row = element("div");
       const link = element("a", item.title || t("未命名", "Untitled"), "article");
@@ -128,7 +121,11 @@ class Preferences extends HTMLElement {
       remember("theme", theme.value);
       location.reload();
     };
-    const mode = element("label", "", "contrast");
+    const mode = element(
+      "label",
+      "",
+      theme.value === "dark" ? "dark_mode" : theme.value === "light" ? "light_mode" : "contrast",
+    );
     mode.title = t("外观", "Appearance");
     mode.appendChild(theme);
     this.replaceChildren(lang, mode);

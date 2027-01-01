@@ -6,6 +6,12 @@
 
 A bilingual blog, invite-only account center and the native EmDash dashboard share a Better Auth session across two hosts.
 
+## Appearance and social links
+
+Blog and Account share typography, controls and light, dark and system themes. Decorative motion respects the device's reduced motion setting. The dashboard keeps the native EmDash routes, permissions and data.
+
+Enter handles or HTTPS profile URLs in the EmDash site settings. Both footers show configured profiles for X, GitHub, Facebook, Instagram, YouTube and LinkedIn. Empty fields, invalid URLs and unrelated hosts are skipped. The source link opens the repository separately from the personal GitHub profile.
+
 ## Run locally
 
 Use Node.js 26 and npm 11. No cloud account is needed for the local preview.

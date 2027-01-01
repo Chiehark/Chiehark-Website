@@ -17,6 +17,37 @@ test("production build only serves the two sites, and all seeded translations st
   });
   const blog = "https://chiehark.com",
     account = "https://account.chiehark.com";
+  await db
+    .prepare("INSERT OR REPLACE INTO options(name,value) VALUES('site:social',?)")
+    .bind(
+      JSON.stringify({
+        twitter: "@author7",
+        github: "Writer",
+        instagram: "https://www.instagram.com/Writer/",
+        facebook: "Writer",
+        youtube: "@Writer",
+        linkedin: "https://invalid.test/a",
+      }),
+    )
+    .run();
+  const checkFooter = (html) => {
+    const footer = html.match(/<footer[^>]*>([\s\S]*?)<\/footer>/)?.[1] ?? "";
+    assert.deepEqual(
+      Array.from(
+        footer.matchAll(/href="(https:[^"]+)" rel="me noopener noreferrer"/g),
+        (m) => m[1],
+      ),
+      [
+        "https://x.com/author7",
+        "https://github.com/Writer",
+        "https://facebook.com/Writer",
+        "https://instagram.com/Writer",
+        "https://youtube.com/@Writer",
+      ],
+    );
+    assert.equal(footer.split("github.com/Chiehark/Chiehark-Website").length, 2);
+    assert.doesNotMatch(footer, /invalid\.test|rss\.xml/);
+  };
   const { results } = await db
     .prepare("SELECT slug,locale,status,live_revision_id FROM ec_posts")
     .all();
@@ -40,11 +71,13 @@ test("production build only serves the two sites, and all seeded translations st
     assert.equal(r.status, 200);
     const text = await r.text();
     assert.ok(text.includes(needle));
+    if (route.endsWith("/")) checkFooter(text);
     assert.doesNotMatch(text, /<item>|\/posts\/(letter|garden|night|sea)/);
   }
   const login = await fetchSite(account + "/en/");
   assert.equal(login.status, 200);
   const loginText = await login.text();
+  checkFooter(loginText);
   assert.match(loginText, /Send sign-in link/);
   assert.match(loginText, /data-action="login"/);
   assert.match(loginText, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/);

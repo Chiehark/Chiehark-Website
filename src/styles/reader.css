@@ -4,6 +4,7 @@
 }
 .reader h1 {
   margin: 32px 0 18px;
+  font-size: var(--ck-display);
 }
 .reader figure {
   margin: 34px 0 40px;
@@ -21,7 +22,7 @@
   object-fit: contain;
 }
 .prose {
-  font-size: clamp(17px, 1.6vw, 19px);
+  font-size: 1.125rem;
   line-height: 1.95;
   overflow-wrap: anywhere;
 }
@@ -85,6 +86,7 @@
   margin-top: 8px;
 }
 .comment small {
+  font-size: var(--ck-label);
   color: var(--muted);
 }
 .comment .row:last-child {

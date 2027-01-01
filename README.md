@@ -12,6 +12,12 @@
 | [Chiehark Account](https://account.chiehark.com/zh/) | 管理个人资料、语言和外观、登录方式、设备、数据导出与注销。管理员还可发出、撤销邀请和分配角色。 |
 | [EmDash Dashboard](https://chiehark.com/zh/admin/) | 编辑稿件、上传媒体、送审、发布和排期。首页按角色突出个人草稿、待审版本或站点管理任务。 |
 
+## 外观和社交主页
+
+博客与账号中心共用一套字体、控件和浅色、深色、跟随系统三种模式。选择“减少动态效果”后，页面保留状态变化，关闭装饰动效。编辑后台沿用原生 EmDash 的路由、角色权限和数据。
+
+在 EmDash 站点设置中填写社交账号或对应平台的 HTTPS 主页地址。两个站点的页脚按顺序显示 X、GitHub、Facebook、Instagram、YouTube 和 LinkedIn 中已配置的平台。空值、无效地址和其他域名会被忽略。个人 GitHub 主页和项目源码是两个独立入口。
+
 ## 本地运行
 
 使用 Node.js 26 和 npm 11。以下命令使用本地 Cloudflare 模拟环境，加载四组双语示例文章，不需要云账号。

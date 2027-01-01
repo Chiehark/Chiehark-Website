@@ -1,3 +1,4 @@
+import { socialProfiles } from "../src/utils/social";
 import { test, expect } from "vitest";
 import * as fc from "fast-check";
 import { verifyLogin } from "../src/server/turnstile";
@@ -47,9 +48,9 @@ test("only completed Siteverify login checks on the account host authorize email
   );
 });
 
-test("every zoom step preserves a centered square within the decoded bitmap", () => {
+test("every zoom step preserves a centered square within the decoded bitmap", async () => {
   const dim = fc.integer({ min: 1, max: 65536 });
-  fc.assert(
+  await fc.assert(
     fc.property(dim, dim, fc.integer({ min: 20, max: 60 }), (w, h, z) => {
       const [x, y, a, b] = crop(w, h, z / 20);
       expect(a).toBe(b);
@@ -62,8 +63,8 @@ test("every zoom step preserves a centered square within the decoded bitmap", ()
   );
 });
 
-test("old addresses converge on a single locale without losing query data or redirecting API calls", () => {
-  fc.assert(
+test("old addresses converge on a single locale without losing query data or redirecting API calls", async () => {
+  await fc.assert(
     fc.property(
       fc.constantFrom(account, blog),
       fc.constantFrom("en", "zh"),
@@ -101,5 +102,54 @@ test("old addresses converge on a single locale without losing query data or red
       },
     ),
     { seed: 301, numRuns: 300 },
+  );
+});
+
+test("the footer resolves profile handles and never promotes external URLs or posts", async () => {
+  expect(socialProfiles()).toEqual([]);
+  expect(
+    socialProfiles({
+      twitter: " @author_7 ",
+      github: "https://github.com/Author/?tab=stars",
+      youtube: "https://www.youtube.com/@Author",
+      instagram: "@Author",
+      facebook: "Author",
+      linkedin: "company/Author",
+    }).map((p) => p.href),
+  ).toEqual([
+    "https://x.com/author_7",
+    "https://github.com/Author",
+    "https://facebook.com/Author",
+    "https://instagram.com/Author",
+    "https://youtube.com/@Author",
+    "https://linkedin.com/company/Author",
+  ]);
+  for (const github of [
+    "",
+    "@",
+    "a".repeat(101),
+    "http://github.com/fake",
+    "https://github.com.evil.test/x",
+    "https://u:pw@github.com/x",
+    "https://github.com:8443/a",
+    "https://[",
+    "https://github.com/user/repo",
+    "/path",
+    "javascript:alert(1)",
+    "<img>",
+  ])
+    expect(socialProfiles({ github })).toEqual([]);
+  await fc.assert(
+    fc.property(fc.string(), fc.stringMatching(/^[a-z][a-z0-9_]{0,19}$/), (input, name) => {
+      const href = "https://x.com/" + name;
+      for (const twitter of [name, "@" + name, href, "https://twitter.com/" + name + "/"])
+        expect(socialProfiles({ twitter })).toEqual([{ name: "X", href }]);
+      const links = socialProfiles({ twitter: input, github: input, youtube: input });
+      for (const link of links)
+        expect(link.href).toMatch(
+          /^https:\/\/(?:x\.com|github\.com|youtube\.com)\/(?:@|(?:channel|user|c)\/)?[\w-][.\w-]{0,99}$/,
+        );
+    }),
+    { seed: 9118 },
   );
 });

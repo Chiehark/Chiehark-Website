@@ -17,10 +17,10 @@ import {
 } from "kysely";
 
 const seed = 16437;
-test("editor labels are localized without rewriting custom field names", () => {
+test("editor labels are localized without rewriting custom field names", async () => {
   expect(navLabel("Post", "zh-CN")).toBe("文章");
   expect(navLabel("主题 · Topic", "en")).toBe("Topic");
-  fc.assert(
+  await fc.assert(
     fc.property(fc.string(), fc.constantFrom("zh-CN", "en"), (name, lang) => {
       const custom = "My · " + name;
       expect(navLabel(custom, lang)).toBe(custom);
@@ -28,8 +28,8 @@ test("editor labels are localized without rewriting custom field names", () => {
     { seed: 992, numRuns: 100 },
   );
 });
-test("saved language and appearance always override stale device settings independently", () => {
-  fc.assert(
+test("saved language and appearance always override stale device settings independently", async () => {
+  await fc.assert(
     fc.property(
       fc.constantFrom("light", "dark", "system"),
       fc.constantFrom("zh", "en"),
@@ -55,8 +55,8 @@ function fixture() {
   db.exec(readFileSync("migrations/0004.sql", "utf8"));
   return db;
 }
-test("membership includes disabled identities but excludes pending invitations and deleted accounts", () => {
-  fc.assert(
+test("membership includes disabled identities but excludes pending invitations and deleted accounts", async () => {
+  await fc.assert(
     fc.property(
       fc.array(fc.constantFrom("pending", "active", "disabled", "deleted"), { maxLength: 30 }),
       (states) => {
@@ -127,8 +127,8 @@ test("both raw and structured queries scope the current author before sorting an
   );
   await db.destroy();
 });
-test("invite consumption, reissue, expiry and revocation are atomic at user creation", () => {
-  fc.assert(
+test("invite consumption, reissue, expiry and revocation are atomic at user creation", async () => {
+  await fc.assert(
     fc.property(
       fc.array(fc.constantFrom("claim", "claim", "expire", "cancel", "unverified"), {
         minLength: 1,
@@ -171,8 +171,8 @@ test("invite consumption, reissue, expiry and revocation are atomic at user crea
     { seed, numRuns: 75 },
   );
 });
-test("revoked access cancels pending and in-flight reviews until resubmission", () => {
-  fc.assert(
+test("revoked access cancels pending and in-flight reviews until resubmission", async () => {
+  await fc.assert(
     fc.property(
       fc.boolean(),
       fc.constantFrom("published", "scheduled"),
@@ -204,8 +204,8 @@ test("revoked access cancels pending and in-flight reviews until resubmission", 
     { seed: 2307, numRuns: 50 },
   );
 });
-test("staged changes always invalidate the exact submission, and revoking the last admin fails", () => {
-  fc.assert(
+test("staged changes always invalidate the exact submission, and revoking the last admin fails", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 1, max: 30 }), fc.string(), (version, title) => {
       const db = fixture();
       db.exec("INSERT INTO users(id,role) VALUES('admin',50),('writer',20)");
@@ -228,8 +228,8 @@ test("staged changes always invalidate the exact submission, and revoking the la
     { seed, numRuns: 40 },
   );
 });
-test("only an administrator can assign a role, and privilege changes always need proof", () => {
-  fc.assert(
+test("only an administrator can assign a role, and privilege changes always need proof", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: -100, max: 100 }),
       fc.integer({ min: -100, max: 100 }),
@@ -245,8 +245,8 @@ test("only an administrator can assign a role, and privilege changes always need
     { seed, numRuns: 500 },
   );
 });
-test("segmentation is lossless even for supplementary characters and punctuation", () => {
-  fc.assert(
+test("segmentation is lossless even for supplementary characters and punctuation", async () => {
+  await fc.assert(
     fc.property(
       fc.array(fc.constantFrom("🪻", "字", "。", "a", " ", "\n"), {
         minLength: 380,

@@ -1,3 +1,4 @@
+import { socialProfiles } from "../src/utils/social.ts";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -106,3 +107,32 @@ function explore(owners, depth) {
 explore({ A: null, B: null }, 0);
 db.close();
 console.log({ avatarTransitions: checked });
+
+// Independently toggle each field between absent, valid and an off-site link.
+// Every state must emit exactly the configured network subset, in display order.
+const networks = ["twitter", "github", "facebook", "instagram", "youtube", "linkedin"];
+const domains = [
+  "x.com",
+  "github.com",
+  "facebook.com",
+  "instagram.com",
+  "youtube.com",
+  "linkedin.com",
+];
+for (let state = 0; state < 3 ** networks.length; state++) {
+  const profile = {},
+    expected = [];
+  networks.forEach((key, i) => {
+    const choice = Math.floor(state / 3 ** i) % 3;
+    if (choice === 1) {
+      profile[key] = "Sam";
+      expected.push(domains[i]);
+    }
+    if (choice === 2) profile[key] = "https://" + domains[i] + ".invalid/Sam";
+  });
+  assert.deepEqual(
+    socialProfiles(profile).map((x) => new URL(x.href).hostname),
+    expected,
+  );
+}
+console.log({ footerStates: 3 ** networks.length });

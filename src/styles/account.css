@@ -2,12 +2,11 @@
   width: min(1090px, 92%);
 }
 .account h1 {
-  font-size: clamp(30px, 3.2vw, 42px);
   margin-bottom: 8px;
 }
 .login {
   max-width: 960px;
-  margin: clamp(24px, 7vh, 92px) auto;
+  margin: auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: clamp(28px, 6vw, 90px);
@@ -16,7 +15,7 @@
 }
 .login h1 {
   margin: 24px 0 14px;
-  font-size: 48px;
+  font-size: var(--ck-display);
 }
 .identity-mark {
   position: relative;
@@ -63,7 +62,6 @@ main.account:has(.login) {
 .login.panel {
   align-items: center;
   width: 100%;
-  margin-block: 0;
   box-shadow: 0 7px 32px #66294108;
   background: linear-gradient(112deg, var(--surface), var(--paper) 55%);
 }
@@ -77,7 +75,7 @@ main.account:has(.login) {
 }
 .login .stack {
   min-width: 0;
-  gap: 13px;
+  gap: 16px;
 }
 .login button {
   width: 100%;
@@ -99,7 +97,7 @@ main.account:has(.login) {
   align-items: center;
   gap: 10px;
   justify-content: center;
-  font-size: 14px;
+  font-size: var(--ck-label);
   color: var(--muted);
 }
 .or:before,
@@ -109,21 +107,23 @@ main.account:has(.login) {
   background: var(--line);
   flex: 1;
 }
-.account label {
-  font-size: 15px;
+.account :is(label, small, summary),
+.account-grid nav a,
+.service {
+  font-size: var(--ck-label);
+  font-weight: 500;
 }
 .account :is(input:not([type="checkbox"], [type="hidden"]), label:not(.row) select) {
-  display: block;
   width: 100%;
   margin-top: 7px;
 }
-.account p,
-.account small {
-  font-size: 14.5px;
-  color: var(--muted);
+.account input,
+.account textarea {
+  font-size: var(--ck-body);
 }
-.account .welcome p {
-  font-size: 17px;
+.account small {
+  color: var(--muted);
+  font-weight: 400;
 }
 .account-grid {
   display: grid;
@@ -155,7 +155,7 @@ main.account:has(.login) {
 .profile-row .avatar {
   width: 84px;
   height: 84px;
-  font-size: 34px;
+  font-size: 2rem;
   flex: none;
   margin: 0;
 }
@@ -191,7 +191,7 @@ main.account:has(.login) {
   width: min(90%, 460px);
 }
 .account dialog h1 {
-  font-size: 24px;
+  font-size: var(--ck-title);
 }
 dialog:modal {
   overscroll-behavior: contain;
@@ -231,10 +231,11 @@ dialog::backdrop {
     justify-content: center;
     flex-direction: column;
     border-radius: 20px;
-    font-size: 12px;
+    font-size: var(--ck-caption);
     gap: 4px;
     padding: 9px 0;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    text-align: center;
   }
   .profile-row {
     gap: 14px;
@@ -246,18 +247,15 @@ dialog::backdrop {
   .profile-row .avatar {
     width: 58px;
     height: 58px;
-    font-size: 26px;
+    font-size: 1.5rem;
   }
   .login {
     margin: 0 auto;
     max-width: 490px;
   }
   .login h1 {
-    font-size: 38px;
+    font-size: var(--ck-headline);
     margin: 15px 0 8px;
-  }
-  .account .welcome p {
-    font-size: 15px;
   }
   .account-grid > section,
   .account-grid .stack {

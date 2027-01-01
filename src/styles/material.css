@@ -1,0 +1,131 @@
+@import "./fonts.css";
+:root {
+  --ck-font: "Google Sans", "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ck-caption: 0.75rem;
+  --ck-label: 0.875rem;
+  --ck-body: 1rem;
+  --ck-title: 1.375rem;
+  --ck-headline: clamp(1.75rem, 1.55rem + 0.8vw, 2rem);
+  --ck-display: clamp(2rem, 1.6rem + 1.6vw, 2.8125rem);
+  --ck-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ck-bg: light-dark(white, #171315);
+  --ck-nav: light-dark(#fff8fa, #241e21);
+  --ck-ink: light-dark(#22191e, #fff2f6);
+  --ck-rose: light-dark(#91335b, #ffb1cf);
+  --ck-line: light-dark(#eadfe3, #55434b);
+  --ck-wash: light-dark(#ffebf1, #4c2838);
+  --ck-active: light-dark(#ffd8e5, #69334c);
+  --ck-depth: 0 3px 7px #25121c0c, 0 8px 24px #25121c1a;
+}
+@supports (appearance: base-select) {
+  @media (pointer: fine) {
+    select,
+    select::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    select::picker(select) {
+      font: 400 var(--ck-body)/1.5 var(--ck-font);
+      margin-block: 5px;
+      padding: 6px;
+      border: 1px solid var(--ck-line);
+      border-radius: 16px;
+      background: var(--ck-bg);
+      color: var(--ck-ink);
+      box-shadow: var(--ck-depth);
+      min-width: min(11rem, 88vw);
+      max-width: 90vw;
+    }
+    select::picker-icon {
+      content: "";
+      width: 20px;
+      height: 20px;
+      flex: none;
+      background: currentColor;
+      mask: url("@material-symbols/svg-400/rounded/keyboard_arrow_down.svg") center/contain
+        no-repeat;
+    }
+    select option {
+      padding: 10px 14px;
+      border-radius: 12px;
+      min-height: 44px;
+      cursor: pointer;
+      word-break: break-word;
+      white-space: normal;
+    }
+    select option:hover {
+      background: var(--ck-wash);
+    }
+    select option:checked {
+      background: var(--ck-active);
+      color: var(--ck-ink);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      select::picker-icon {
+        transition: rotate 0.2s var(--ck-ease);
+      }
+      select:open::picker-icon {
+        rotate: 180deg;
+      }
+      select:open::picker(select) {
+        animation: ck-fade 0.16s var(--ck-ease);
+      }
+    }
+  }
+}
+@keyframes ck-fade {
+  from {
+    opacity: 0.15;
+  }
+}
+@keyframes ck-bloom {
+  from {
+    opacity: 0.35;
+    transform: scale(0.72) rotate(-18deg);
+  }
+  65% {
+    transform: scale(1.1) rotate(5deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(
+      .tools .round,
+      .foot-links a,
+      .action,
+      .tonal,
+      .text,
+      .signin,
+      .service,
+      #admin-root header button,
+      .ck-board a,
+      chiehark-dock a
+    )
+    svg {
+    transition: transform 0.2s var(--ck-ease);
+  }
+  :where(
+      .tools .round,
+      .foot-links a,
+      .action,
+      .tonal,
+      .text,
+      .service,
+      #admin-root header button,
+      .ck-board a,
+      chiehark-dock a
+    ):active
+    svg {
+    transform: scale(0.84);
+  }
+  :where(.brand, [data-sidebar="header"]) img {
+    transition: transform 0.32s var(--ck-ease);
+  }
+  :where(.brand, [data-sidebar="header"]):hover img {
+    transform: rotate(-7deg);
+  }
+}
