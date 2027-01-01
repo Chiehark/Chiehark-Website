@@ -276,12 +276,15 @@ test("controls stay in place across responsive widths and language switches reta
     ]) {
       await page.goto(path);
       await page.evaluate(() => document.fonts.ready);
-      for (const width of [320, 390, 768, 1024, 1440]) {
+      const widths = await fc.sample(fc.integer({ min: 320, max: 440 }), { seed: 771, numRuns: 6 });
+      for (const width of [320, 390, 768, 1024, 1440, ...widths]) {
         await page.setViewportSize({ width, height: 860 });
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
           path,
         ).toBeLessThanOrEqual(width);
+        await expect(page.locator(".top")).toHaveCSS("height", "64px");
+        await expect(page.locator(".brand")).toHaveAccessibleName(/Chiehark (Blog|Account)/);
         const motion = await page
           .locator("main")
           .evaluate((el) =>
@@ -301,6 +304,7 @@ test("controls stay in place across responsive widths and language switches reta
       await page.locator("html").evaluate((e, n) => (e.style.fontSize = n + "px"), size);
       for (const width of [320, 390, 820]) {
         await page.setViewportSize({ width, height: 820 });
+        await expect(page.locator(".top")).toHaveCSS("height", "64px");
         const controls = page.locator(".search button,.search select,.signin, .site-foot small");
         for (const c of await controls.all())
           await expect(c).toHaveCSS("font-size", size * 0.875 + "px");

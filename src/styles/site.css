@@ -169,12 +169,15 @@ header {
   z-index: 3;
 }
 .top {
+  container-type: inline-size;
   width: min(1280px, 93%);
   min-height: 64px;
   flex-wrap: wrap;
   margin: auto;
 }
 .brand {
+  min-height: 44px;
+  min-width: 44px;
   font-size: 1.25rem;
   letter-spacing: -0.03em;
   font-weight: 550;
@@ -762,9 +765,6 @@ main:has(.welcome-post) {
   }
 }
 @media (max-width: 25em) {
-  .top:has(.signin) .brand b {
-    display: none;
-  }
   .signin {
     padding-inline: 10px;
   }
@@ -780,8 +780,14 @@ main:has(.welcome-post) {
   }
 }
 
-@media (max-width: 22em) {
+/* Make room for the language and sign-in controls before the bar would wrap. */
+@container (max-width: 23rem) {
   .brand b {
+    display: none;
+  }
+}
+@container (max-width: 20rem) {
+  .brand span {
     display: none;
   }
 }
