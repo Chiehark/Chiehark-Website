@@ -46,6 +46,7 @@ test("mobile navigation, reduced motion, contrast and keyboard access", async ({
     await page.goto(url);
     await page.keyboard.press("Tab");
     await expect(page.locator(".skip")).toBeFocused();
+    await expect(page.getByRole("banner").locator(".skip")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.locator("#main")).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -284,6 +285,9 @@ test("controls stay in place across responsive widths and language switches reta
           path,
         ).toBeLessThanOrEqual(width);
         await expect(page.locator(".top")).toHaveCSS("height", "64px");
+        await expect(page.getByRole("banner").locator(".skip")).toHaveAccessibleName(
+          /^(跳到正文|Skip to content)$/,
+        );
         await expect(page.locator(".brand")).toHaveAccessibleName(/Chiehark (Blog|Account)/);
         const motion = await page
           .locator("main")
