@@ -8,7 +8,7 @@ html[data-mode] {
   --ck-wash: #ffebf1;
   --ck-nav: #fff8fa;
   --ck-line: #eadfe3;
-  --font-emdash: Roboto, "Noto Sans SC Variable", "PingFang SC", sans-serif;
+  --font-emdash: "Google Sans", "Noto Sans SC Variable", "PingFang SC", sans-serif;
 }
 html[data-mode="dark"] {
   color-scheme: dark;
@@ -21,56 +21,217 @@ html[data-mode="dark"] {
 }
 #admin-root {
   font-family: var(--font-emdash);
+  --font-sans: var(--font-emdash);
   --color-kumo-elevated: var(--ck-bg);
   --color-kumo-hairline: var(--ck-line);
   --color-kumo-line: var(--ck-line);
   --text-color-kumo-default: var(--ck-ink);
   --color-kumo-brand: var(--ck-rose);
   --color-emdash-hover: var(--ck-wash);
+  color: var(--ck-ink);
 }
-#admin-root aside,
-#admin-root aside [data-sidebar="sidebar"] {
-  background: var(--ck-nav);
+#admin-root :is(button, input, select, textarea) {
+  font-family: inherit;
+}
+#admin-root :is(header, [data-sidebar="header"]) {
+  height: 68px;
+  min-height: 68px;
   border-color: var(--ck-line);
 }
-#admin-root aside img {
+#admin-root
+  :is(
+    header,
+    [data-sidebar="content-container"],
+    [data-sidebar="footer"],
+    [data-sidebar="header"]
+  ) {
+  background: var(--ck-nav);
+}
+#admin-root [data-sidebar="header"] a {
+  background: transparent;
+  color: var(--ck-ink);
+  gap: 12px;
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+#admin-root [data-sidebar="header"] img {
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
 }
-#admin-root aside [data-material-symbol] {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  color: currentColor;
+#admin-root [data-sidebar="content"] :is(a, button) {
+  min-height: 42px;
+  border-radius: 24px;
+  gap: 14px;
+  padding-inline: 16px;
+  font-size: 14px;
 }
-#admin-root aside :is(a, button) {
-  border-radius: 20px;
-  min-height: 39px;
-}
-#admin-root aside :is([data-active="true"], [aria-current="page"], a:hover, button:hover) {
+#admin-root
+  [data-sidebar="content"]
+  :is([data-active="true"], [aria-current="page"], a:hover, button:hover) {
   background: var(--ck-wash);
   color: var(--ck-rose);
 }
-#admin-root header {
-  min-height: 64px;
+#admin-root [data-material-symbol] {
+  width: 21px;
+  height: 21px;
+  opacity: 1;
+  flex: none;
+  color: currentColor;
+}
+#admin-root [data-sidebar="footer"] {
+  min-height: 60px;
   border-color: var(--ck-line);
 }
-#admin-root main > .space-y-6 > div .ring-kumo-hairline,
-#admin-root main > .space-y-6 .rounded-lg.ring {
-  border-radius: 20px;
-  overflow: hidden;
+#admin-root [data-testid="admin-version"] {
+  font-size: 12px;
 }
-#admin-root main h1 {
-  font-size: 1.85rem;
-  letter-spacing: -0.025em;
+#admin-root header :is(a, button) {
+  border-radius: 24px;
+}
+#admin-root header :is(a, button):hover,
+chiehark-preferences :is(label, button, a):hover,
+chiehark-dock a:is(:focus-visible, :hover) {
+  background: var(--ck-wash);
+  color: var(--ck-rose);
+}
+chiehark-brand:not(:only-child) {
+  display: none;
+}
+chiehark-brand span,
+chiehark-dock,
+chiehark-dock a,
+chiehark-preferences label,
+chiehark-preferences button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+chiehark-brand span {
+  color: var(--ck-rose);
+  font-size: 17px;
   font-weight: 550;
+  white-space: nowrap;
 }
-#admin-root main > .space-y-6 > div:first-child :is(button, a) {
-  border-radius: 30px;
-  padding: 9px 17px;
-  height: auto;
+#admin-root main:has(.ck-board) {
+  padding: clamp(16px, 2.4vw, 36px) clamp(16px, 3.2vw, 52px) 0;
+  scroll-padding-bottom: 96px;
+}
+#admin-root .ck-board {
+  max-width: 1320px;
+  margin-inline: auto;
+}
+#admin-root .ck-board > :first-child {
+  gap: 14px;
+}
+#admin-root .ck-board h1 {
+  font-size: clamp(27px, 2.5vw, 38px);
+  letter-spacing: -0.035em;
+  font-weight: 560;
+}
+#admin-root .ck-board > :first-child :is(button, a) {
+  border-radius: 32px;
+  padding: 10px 18px;
+  min-height: 42px;
   background: var(--ck-wash);
   color: var(--ck-rose);
   box-shadow: none;
+  font-size: 14px;
+}
+#admin-root .ck-board > :first-child a[href$="/posts/new"] {
+  background: var(--ck-ink);
+  --text-color-kumo-default: var(--ck-bg);
+  color: var(--ck-bg) !important;
+}
+#admin-root .ck-board > :first-child :is(button, a):hover {
+  box-shadow: 0 3px 10px #63244320;
+}
+#admin-root .ck-board .ring-kumo-hairline {
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--ck-line);
+}
+#admin-root .ck-board .ring-kumo-hairline > div:has(> h2) {
+  margin: 0;
+  padding: 16px 20px;
+}
+#admin-root .ck-board h2 {
+  color: var(--ck-ink);
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  font-weight: 560;
+}
+#admin-root .ck-board .ring-kumo-hairline > div + div {
+  box-shadow: none;
+  border-radius: 0;
+  border-top: 1px solid var(--ck-line);
+}
+#admin-root .ck-board [data-testid="dashboard-metric"] {
+  position: relative;
+  gap: 8px;
+  padding: 16px 20px;
+  background: var(--ck-nav);
+}
+#admin-root .ck-board dt,
+chiehark-symbol span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+chiehark-symbol span {
+  color: var(--ck-rose);
+}
+#admin-root .ck-board dd {
+  font-size: 28px;
+  font-weight: 530;
+}
+#admin-root .ck-board :is(li, ul) a {
+  min-height: 48px;
+  padding-inline: 20px;
+  font-size: 14px;
+}
+#admin-root .ck-board :is(li, ul) a:hover {
+  background: var(--ck-nav);
+}
+#admin-root chiehark-tasks {
+  background: linear-gradient(105deg, var(--ck-wash), var(--ck-nav));
+  gap: 12px;
+}
+#admin-root chiehark-tasks h2 {
+  font-size: 20px;
+}
+chiehark-tasks h2 svg {
+  background: var(--ck-bg);
+  border-radius: 50%;
+  padding: 9px;
+  height: 42px;
+  width: 42px;
+  color: var(--ck-rose);
+}
+chiehark-tasks p {
+  font-size: 15px;
+}
+chiehark-dock {
+  position: sticky;
+  bottom: 0;
+  gap: 12px;
+  z-index: 2;
+  background: var(--ck-bg);
+  border-top: 1px solid var(--ck-line);
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+}
+chiehark-dock a {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 24px;
+  font-weight: 500;
+  color: var(--ck-ink);
+  transition: background-color 0.18s;
+}
+chiehark-dock svg {
+  color: var(--ck-rose);
 }
 chiehark-tasks:not(:empty) {
   display: grid;
@@ -124,41 +285,94 @@ chiehark-tasks > div:first-child a {
 chiehark-tasks a:hover {
   text-decoration: underline;
 }
-chiehark-preferences {
-  gap: 2px;
-}
-chiehark-preferences :is(a, button, select) {
-  background: var(--ck-bg);
-  color: var(--ck-ink);
+chiehark-preferences :is(a, button, label) {
+  height: 42px;
+  min-width: 42px;
+  justify-content: center;
+  border-radius: 24px;
+  position: relative;
+  font-size: 14px;
+  font-weight: 520;
   cursor: pointer;
-  padding: 7px 9px;
-  border-radius: 26px;
-  min-height: 40px;
 }
-chiehark-preferences :is(a, button, select):hover {
-  background: var(--ck-wash);
+chiehark-preferences {
+  gap: 3px;
+}
+chiehark-preferences button {
+  padding-inline: 10px;
+}
+chiehark-preferences label:focus-within {
+  outline: 2px solid var(--ck-rose);
+}
+chiehark-preferences select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+@media (max-width: 1080px) {
+  #admin-root header button[aria-label] .truncate {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  chiehark-brand {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  chiehark-dock {
+    justify-content: space-around;
+    gap: 0;
+  }
+  chiehark-dock a {
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 0;
+    font-size: 12px;
+    min-width: 21%;
+    border-radius: 18px;
+  }
+  chiehark-dock svg {
+    width: 22px;
+    height: 22px;
+  }
+  #admin-root .ck-board > :first-child :is(button, a) {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  #admin-root header {
+    padding: 0 7px;
+    gap: 2px;
+  }
+  #admin-root header > div:last-child {
+    gap: 1px;
+  }
+  chiehark-preferences button svg {
+    display: none;
+  }
+  chiehark-preferences :is(a, button, label) {
+    min-width: 36px;
+    padding: 4px;
+  }
+  #admin-root .ck-board dd {
+    font-size: 23px;
+  }
+  #admin-root .ck-board [data-testid="dashboard-metric"] {
+    padding: 12px 18px;
+  }
+  #admin-root .ck-board .ring-kumo-hairline > div:has(> h2) {
+    padding: 14px 18px;
+  }
 }
 @keyframes ck-enter {
   from {
     opacity: 0.4;
     transform: translateY(5px);
-  }
-}
-@media (max-width: 960px) {
-  #admin-root header button[aria-label] .truncate {
-    display: none;
-  }
-}
-@media (max-width: 600px) {
-  #admin-root header {
-    padding: 0 8px;
-    gap: 4px;
-  }
-  chiehark-preferences select {
-    max-width: 66px;
-  }
-  chiehark-preferences :is(a, button, select) {
-    padding: 4px 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

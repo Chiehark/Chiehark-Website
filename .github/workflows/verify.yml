@@ -21,6 +21,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run verify
+      - run: npm run build:live
+      - run: node --test tests/domains.mjs
       - run: npm run build
       - run: npm run scheduled
       - run: node --test benchmarks/catalog.mjs

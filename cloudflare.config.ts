@@ -1,8 +1,12 @@
 import { bindings, defineConfig, exports, triggers } from "cf/config";
 
+const live = process.env.CK_LIVE === "1";
 export default defineConfig({
   worker: {
     name: "chiehark-website",
+    ...(live
+      ? { domains: ["chiehark.com", "account.chiehark.com"], workersDev: false, previewUrls: false }
+      : {}),
     compatibilityDate: "2026-02-24",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "./src/worker.ts",
@@ -21,7 +25,7 @@ export default defineConfig({
       BETTER_AUTH_SECRET: bindings.secret(),
       CK_SETUP_KEY: bindings.secret(),
       EMDASH_ENCRYPTION_KEY: bindings.secret(),
-      ...(process.env.CK_MAIL === "1"
+      ...(live || process.env.CK_MAIL === "1"
         ? { EMAIL: bindings.sendEmail(), EMAIL_FROM: bindings.secret() }
         : { LOCAL_MAILBOX: bindings.secret() }),
       ...(process.env.CK_GOOGLE === "1"
@@ -30,7 +34,7 @@ export default defineConfig({
       ...(process.env.CK_GITHUB === "1"
         ? { GITHUB_CLIENT_ID: bindings.secret(), GITHUB_CLIENT_SECRET: bindings.secret() }
         : {}),
-      ...(process.env.CK_TRANSLATE === "1" ? { AI: bindings.ai() } : {}),
+      ...(live || process.env.CK_TRANSLATE === "1" ? { AI: bindings.ai() } : {}),
       DB: bindings.d1({
         name: "chiehark-website",
       }),

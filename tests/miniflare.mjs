@@ -4,10 +4,10 @@ import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 
-export async function worker(t, base = ".") {
+export async function worker(t, base = ".", live = false) {
   const root = resolve(base, ".cloudflare/output/v1/workers/default");
   const cfg = JSON.parse(readFileSync(root + "/worker.config.json", "utf8"));
-  const origin = "http://localhost:4321";
+  const origin = live ? "https://account.chiehark.com" : "http://localhost:4321";
   const key = crypto.randomUUID();
   const modulesRoot = root + "/bundle";
   cfg.manifest = {
@@ -21,6 +21,9 @@ export async function worker(t, base = ".") {
     ),
   };
   delete cfg.env.ASSETS;
+  delete cfg.env.AI;
+  delete cfg.env.EMAIL;
+  delete cfg.env.EMAIL_FROM;
   for (const [name, value] of Object.entries({
     EMDASH_ENCRYPTION_KEY: "emdash_enc_v1_" + randomBytes(32).toString("base64url"),
     BETTER_AUTH_URL: origin,
@@ -55,11 +58,18 @@ export async function worker(t, base = ".") {
       redirect: "manual",
     });
   const email = "schedule@example.test";
-  const init = await request("/_emdash/api/setup", { title: "Test", includeContent: false });
+  const init = await request("/_emdash/api/setup", { title: "Test", includeContent: live });
   assert.equal(init.status, 200, (await init.text()).slice(0, 170));
   assert.equal((await request("/api/bootstrap", { email })).status, 200);
   const db = await mf.getD1Database("DB");
   const cron = async () => (await mf.getWorker()).scheduled({ cron: cfg.triggers[0].schedule });
   const visit = (path) => mf.dispatchFetch(origin + path, { redirect: "manual" });
-  return { db, request, cron, email, visit };
+  return {
+    db,
+    request,
+    cron,
+    email,
+    visit,
+    fetchSite: (url, options = {}) => mf.dispatchFetch(url, { ...options, redirect: "manual" }),
+  };
 }

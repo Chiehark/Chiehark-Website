@@ -3,6 +3,10 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { auth } from "../src/server/auth";
 
+import { settings } from "../src/server/db";
+import { blog, account, allowedOrigin, destination } from "../src/utils/origins";
+import * as fc from "fast-check";
+let delivered = "";
 const origin = "http://localhost:4321";
 let time = Date.now();
 let db: DatabaseSync;
@@ -19,8 +23,9 @@ vi.mock("../src/server/db", () => ({
     GOOGLE_CLIENT_SECRET: crypto.randomUUID(),
   },
   sql: (q: string, ...args: string[]) => ({ first: async () => db.prepare(q).get(...args) }),
-  sendMail: () => {
-    throw Error("No mail in OAuth tests");
+  sendMail: async (_to: string, _subject: string, body: string) => {
+    if (settings.BETTER_AUTH_URL !== account) throw Error("No mail in OAuth tests");
+    delivered = body.split("\n").at(-1)!;
   },
 }));
 beforeEach(() => {
@@ -38,6 +43,7 @@ beforeEach(() => {
   db.exec(readFileSync("migrations/0001.sql", "utf8"));
 });
 afterEach(() => {
+  settings.BETTER_AUTH_URL = origin;
   db.close();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -105,13 +111,54 @@ for (const provider of ["google", "github"]) {
         role: 20,
         n: 1,
       });
-      subject="another-identity";
+      subject = "another-identity";
       expect(await start()).toBe(false);
       expect(db.prepare("SELECT count(*) n FROM account").get()?.n).toBe(1);
-      subject="123456";
+      subject = "123456";
       db.exec("UPDATE users SET disabled=1");
       expect(await start()).toBe(false);
       expect(fetch).not.toHaveBeenCalled();
     },
   );
 }
+
+test("two HTTPS sites share one revocable session and reject unrelated origins", async () => {
+  settings.BETTER_AUTH_URL = account;
+  const email = "admin@example.test";
+  db.prepare("INSERT INTO ck_invite(email,role,expires,nonce) VALUES(?,50,unixepoch()+120,?)").run(
+    email,
+    crypto.randomUUID(),
+  );
+  const api = auth();
+  const start = await api.handler(
+    new Request(account + "/api/auth/sign-in/magic-link", {
+      method: "POST",
+      headers: { origin: account, "content-type": "application/json" },
+      body: JSON.stringify({ email, callbackURL: "/_emdash/admin/" }),
+    }),
+  );
+  expect(start.status).toBe(200);
+  expect(new URL(delivered).origin).toBe(account);
+  const end = await api.handler(new Request(delivered));
+  expect(end.status).toBe(302);
+  const issued = end.headers.getSetCookie().find((v) => v.includes("better-auth.session_token="))!;
+  expect(issued).toMatch(/Domain=\.?chiehark\.com(;|$)/i);
+  expect(issued).toContain("Secure");
+  expect(issued).toContain("HttpOnly");
+  const headers = new Headers({ cookie: issued.split(";")[0], origin: blog });
+  expect((await api.api.getSession({ headers }))?.user.email).toBe(email);
+  const logout = await api.api.signOut({ headers, asResponse: true });
+  expect(logout.ok).toBe(true);
+  expect(await api.api.getSession({ headers })).toBeNull();
+  fc.assert(
+    fc.property(fc.uuid(), fc.string(), (id, q) => {
+      const other = "https://" + id + ".chiehark.com";
+      expect(allowedOrigin(other, account)).toBe(false);
+      const link = new URL(blog + "/account?next=" + encodeURIComponent(q));
+      expect(destination(link)).toBe(account + "/" + link.search);
+      expect(destination(new URL(account + "/_emdash/admin/"))).toBe(blog + "/_emdash/admin/");
+      expect(destination(new URL(other + "/account"))).toBeNull();
+    }),
+    { seed: 4172, numRuns: 48 },
+  );
+});

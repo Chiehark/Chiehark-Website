@@ -136,3 +136,35 @@ insert(
     ? "保存后，请在仪表板的「我的草稿」中提交审核。修改后需要重新送审。"
     : "After saving, submit this version for review in My drafts on the dashboard. Resubmit after editing.") : isNew ? _t({`,
 );
+// Keep the native cards, links and counts. Add stable hooks for their presentation.
+insert(
+  app,
+  'className: "space-y-6",\n\t\tchildren: [\n\t\t\tmanifest.marketplace',
+  'className: "space-y-6 ck-board",\n\t\tchildren: [\n\t\t\tmanifest.marketplace',
+);
+const widgetEnd =
+  "jsx(PluginWidgetCards, { widgets: mainWidgets })\n\t\t\t\t\t})\n\t\t\t\t]\n\t\t\t})";
+insert(app, widgetEnd, widgetEnd + ', jsx("chiehark-dock", {role:"navigation"})');
+for (const [value, icon] of [
+  ["totalDrafts", "edit_note"],
+  ["totalScheduled", "schedule"],
+  ["stats.mediaCount", "perm_media"],
+  ["stats.userCount", "group"],
+])
+  insert(app, "value: " + value, 'ckIcon: "' + icon + '", value: ' + value);
+insert(
+  app,
+  '"data-testid": "dashboard-metric",',
+  '"data-testid": "dashboard-metric", "data-icon":metric.ckIcon,',
+);
+insert(
+  app,
+  "jsx(AdminBreadcrumbs, {})",
+  'jsxs(Fragment, {children:[jsx("chiehark-brand",{}),jsx(AdminBreadcrumbs, {})]})',
+);
+insert(
+  app,
+  "children: metric.calendar ?",
+  'children: [jsx("chiehark-symbol", {icon:metric.ckIcon}),metric.calendar ?',
+);
+insert(app, "}) : metric.label\n", "}) : metric.label]\n");

@@ -61,7 +61,7 @@ const [sessions, keys, linked, users, invites] = await Promise.all([
     : [],
 ]);
 const info = me && tab === "privacy" ? await impact(me.id) : null;
-const social = ["google", "github"];
+const social = me ? ["google", "github"] : available;
 const label = (p: string) => (p === "google" ? "Google" : "GitHub");
 const opts = Object.keys(roles).map(Number);
 ---
@@ -71,7 +71,7 @@ const opts = Object.keys(roles).map(Number);
     <section class="login panel" data-return={returnTo}>
       <div class="welcome">
         <div class="eyebrow">
-          <Icon name="local_florist" />
+          <Icon name="local_florist_filled" />
           {t("仅限受邀成员", "By invitation")}
         </div>
         <h1>{title}</h1>
@@ -81,7 +81,11 @@ const opts = Object.keys(roles).map(Number);
             "Use your Chiehark Account to access bookmarks and your writing space.",
           )}
         </p>
-        <img width="320" height="216" alt="" src="/art/letter.svg" />
+        <div class="identity-mark" aria-hidden="true">
+          <Icon name="verified_user" size={64} />
+          <Icon name="local_florist_filled" size={34} />
+          <Icon name="star_shine" size={26} />
+        </div>
       </div>
       <div class="stack">
         <form id="magic" class="stack">
@@ -106,10 +110,9 @@ const opts = Object.keys(roles).map(Number);
           {t("使用通行密钥", "Use a passkey")}
         </button>
         {social.map((p) => (
-          <button data-provider={p} class="service" disabled={!available.includes(p)}>
+          <button data-provider={p} class="service">
             <Icon name={p === "google" ? "account_circle" : "vpn_key"} />
             {label(p)}
-            {!available.includes(p) && <small>{t("未配置", "Not configured")}</small>}
           </button>
         ))}
         <p role="status" class="status">

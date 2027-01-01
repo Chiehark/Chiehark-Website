@@ -109,9 +109,22 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
   const root = page.locator("html");
   const theme = page.locator("chiehark-preferences select");
   await expect(root).toHaveAttribute("data-mode", "dark");
+  const compose = page.locator('main a[href$="/content/posts/new"]');
+  const checkToolbar = async () => {
+    await expect(page.locator("chiehark-dock a")).toHaveCount(4);
+    await expect(compose).toBeVisible();
+    const colors = await compose.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return [css.color, css.backgroundColor, css.fontFamily];
+    });
+    expect(colors[0]).not.toEqual(colors[1]);
+    expect(colors[2]).toContain("Google Sans");
+  };
+  await checkToolbar();
   await expect(theme).toHaveValue("dark");
   await theme.selectOption("system");
   await expect(root).toHaveAttribute("data-mode", "light");
+  await checkToolbar();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(root).toHaveAttribute("data-mode", "dark");
   await page.reload();

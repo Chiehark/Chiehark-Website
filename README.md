@@ -55,6 +55,12 @@ npm run check:public
 
 执行 `node --test benchmarks/catalog.mjs` 可在临时数据库中测试 1,200 篇双语长文的检索和分页。用 `node benchmarks/run.mjs --load 5 2,6,12 2` 对七项操作逐项进行固定到达率试测。测试条件、漏发次数和原始样本见[验证记录](verification/REPORT.md)。
 
+## 正式站点
+
+[Chiehark Blog](https://chiehark.com/) 和 [Chiehark Account](https://account.chiehark.com/) 共用同一个 Worker。[原生仪表板](https://chiehark.com/_emdash/admin/) 需要创作权限。英语界面使用本地加载的 Google Sans，中文使用 Noto Sans SC，图标来自 Material Symbols。
+
+执行 `npm run build:live` 再执行 `node --test tests/domains.mjs` 可在本地验证正式域名规则和草稿隔离，不会连接真实用户数据库。此构建指定上述两个域名。复用项目请先阅读[部署说明](verification/DEPLOY.md)，替换域名及 Cookie 范围。日常本地开发使用 `npm run build`。
+
 ## 授权与品牌
 
 项目代码采用 [MIT](LICENSE) 许可。字体与图标来自 Google Fonts 和 Material Symbols，各自的许可证见 [public/licenses](public/licenses)。公开仓库使用原创花朵图标。私有展示素材不随源码分发，也不包含在 MIT 许可中。拥有相应展示授权的部署者可以在构建前将自有图片放到 `public/brand/logo.png`，该路径已被 Git 忽略。

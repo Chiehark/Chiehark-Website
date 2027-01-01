@@ -1,3 +1,4 @@
+import { account, blog } from "../utils/origins";
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { passkey } from "@better-auth/passkey";
@@ -25,10 +26,17 @@ export const providers = () => ({
 export function auth() {
   if (!e.BETTER_AUTH_URL || !e.BETTER_AUTH_SECRET)
     throw Error("Chiehark Account is not configured");
+  const shared = e.BETTER_AUTH_URL === account;
   return betterAuth({
     appName: "Chiehark Account",
     baseURL: e.BETTER_AUTH_URL,
     secret: e.BETTER_AUTH_SECRET,
+    ...(shared
+      ? {
+          trustedOrigins: [blog, account],
+          advanced: { crossSubDomainCookies: { enabled: true, domain: "chiehark.com" } },
+        }
+      : {}),
     database: e.DB,
     socialProviders: providers(),
     account: { accountLinking: { disableImplicitLinking: true } },
@@ -57,7 +65,7 @@ export function auth() {
     },
     plugins: [
       passkey({
-        rpID: new URL(e.BETTER_AUTH_URL).hostname,
+        rpID: shared ? "chiehark.com" : new URL(e.BETTER_AUTH_URL).hostname,
         rpName: "Chiehark",
         origin: e.BETTER_AUTH_URL,
       }),

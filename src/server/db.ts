@@ -1,3 +1,4 @@
+import { allowedOrigin } from "../utils/origins";
 import { env } from "cloudflare:workers";
 
 export const settings = env as Cloudflare.Env & {
@@ -40,5 +41,5 @@ export function setupAllowed(request: Request) {
 export const deny = (status = 403) =>
   Response.json({ error: { code: "ACCESS_DENIED", message: "Access denied" } }, { status });
 export const sameSite = (r: Request) =>
-  r.headers.get("origin") === settings.BETTER_AUTH_URL &&
-  new URL(r.url).origin === settings.BETTER_AUTH_URL;
+  r.headers.get("origin") === new URL(r.url).origin &&
+  allowedOrigin(new URL(r.url).origin, settings.BETTER_AUTH_URL);

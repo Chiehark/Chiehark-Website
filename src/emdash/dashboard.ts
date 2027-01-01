@@ -1,3 +1,4 @@
+import { cookieScope } from "../utils/origins";
 import { request } from "../utils/client";
 import symbols from "../components/symbols.json";
 import "./dashboard.css";
@@ -35,6 +36,7 @@ class Tasks extends HTMLElement {
       tasks: { id: string; title: string; submitted: number; version: number; attempts: number }[];
     };
     this.replaceChildren();
+    this.dataset.role = String(role);
     if (!tasks.length && role !== 50) return;
     const header = element("div");
     header.appendChild(
@@ -98,13 +100,20 @@ class Preferences extends HTMLElement {
     account.title = t("账号中心", "Chiehark Account");
     account.setAttribute("aria-label", account.title);
     account.href = "/account";
-    const lang = element("button", zh ? "EN" : "中");
+    const lang = element("button", zh ? "EN" : "中", "language");
     lang.title = t("切换到英语", "Switch to Chinese");
     lang.onclick = async () => {
       await request("preference", { lang: zh ? "en" : "zh" });
       document.cookie =
-        "emdash-locale=" + (zh ? "en" : "zh-CN") + "; Path=/; Max-Age=31536000; SameSite=Lax";
-      document.cookie = "lang=" + (zh ? "en" : "zh") + "; Path=/; Max-Age=31536000; SameSite=Lax";
+        "emdash-locale=" +
+        (zh ? "en" : "zh-CN") +
+        "; Path=/; Max-Age=31536000; SameSite=Lax" +
+        cookieScope(location.origin);
+      document.cookie =
+        "lang=" +
+        (zh ? "en" : "zh") +
+        "; Path=/; Max-Age=31536000; SameSite=Lax" +
+        cookieScope(location.origin);
       location.reload();
     };
     const theme = element("select");
@@ -119,12 +128,50 @@ class Preferences extends HTMLElement {
     theme.value = document.documentElement.dataset.preference || "system";
     theme.onchange = async () => {
       await request("preference", { theme: theme.value });
-      document.cookie = "theme=" + theme.value + "; Path=/; Max-Age=31536000; SameSite=Lax";
+      document.cookie =
+        "theme=" +
+        theme.value +
+        "; Path=/; Max-Age=31536000; SameSite=Lax" +
+        cookieScope(location.origin);
       location.reload();
     };
-    this.replaceChildren(lang, theme, account);
+    const mode = element("label", "", "contrast");
+    mode.title = t("外观", "Appearance");
+    mode.appendChild(theme);
+    this.replaceChildren(lang, mode, account);
   }
 }
 if (!customElements.get("chiehark-tasks")) customElements.define("chiehark-tasks", Tasks);
 if (!customElements.get("chiehark-preferences"))
   customElements.define("chiehark-preferences", Preferences);
+
+class Dock extends HTMLElement {
+  connectedCallback() {
+    this.setAttribute("aria-label", t("创作快捷导航", "Publishing shortcuts"));
+    this.replaceChildren();
+    for (const [path, label, glyph] of [
+      ["/_emdash/admin/content/posts", t("文章", "Posts"), "article"],
+      ["/_emdash/admin/calendar", t("日历", "Calendar"), "calendar_today"],
+      ["/_emdash/admin/media", t("媒体", "Media"), "perm_media"],
+      ["/account", t("账号", "Account"), "account_circle"],
+    ] as const) {
+      const a = element("a", label, glyph);
+      a.href = path;
+      this.appendChild(a);
+    }
+  }
+}
+class Brand extends HTMLElement {
+  connectedCallback() {
+    this.replaceChildren(element("span", t("创作中心", "Studio"), "space_dashboard"));
+  }
+}
+if (!customElements.get("chiehark-brand")) customElements.define("chiehark-brand", Brand);
+if (!customElements.get("chiehark-dock")) customElements.define("chiehark-dock", Dock);
+class MetricIcon extends HTMLElement {
+  connectedCallback() {
+    const name = this.getAttribute("icon") as keyof typeof symbols;
+    if (Object.hasOwn(symbols, name)) this.replaceChildren(element("span", "", name));
+  }
+}
+if (!customElements.get("chiehark-symbol")) customElements.define("chiehark-symbol", MetricIcon);

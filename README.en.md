@@ -36,6 +36,12 @@ After building, run `npm run scheduled` to exercise the Worker in an isolated Mi
 
 Run `node --test benchmarks/catalog.mjs` after building to check search and pagination over 1,200 bilingual articles in temporary databases. Run `node benchmarks/run.mjs --load 5 2,6,12 2` for a fixed-arrival pilot across seven workflows. The [verification report](verification/REPORT.md) records the test conditions and missed requests. Review the [deployment checklist](verification/DEPLOY.md) before connecting any real services.
 
+## Production sites
+
+[Chiehark Blog](https://chiehark.com/) and [Chiehark Account](https://account.chiehark.com/) share a Worker. The [EmDash dashboard](https://chiehark.com/_emdash/admin/) requires publishing workspace access. The interface uses self-hosted Google Sans, Noto Sans SC and Material Symbols.
+
+Run `npm run build:live` and `node --test tests/domains.mjs` to verify both hostnames and draft isolation locally. The production build targets the domains above. Forks must change the domains and cookie scope before deployment. See the [deployment guide](verification/DEPLOY.md). Use `npm run build` for normal local development.
+
 ## License
 
 The source is available under the [MIT License](LICENSE). See the [font and icon licenses](public/licenses) for third-party assets. The public build includes an original flower mark. The site's separately licensed artwork is excluded from the repository and from the MIT grant. To supply your own authorized artwork, place it at the ignored path `public/brand/logo.png` before building.

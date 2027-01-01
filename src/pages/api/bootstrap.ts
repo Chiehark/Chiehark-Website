@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
-import { localMailbox, setupAllowed, batch, sql, deny } from "../../server/db";
+import { account } from "../../utils/origins";
+import { localMailbox, setupAllowed, batch, sql, deny, settings } from "../../server/db";
 import { z } from "zod";
 const files = import.meta.glob<string>("../../../migrations/*.sql", {
   query: "?raw",
@@ -39,6 +40,8 @@ export const POST: APIRoute = async ({ request }) => {
             crypto.randomUUID(),
           ),
         );
+        if (settings.BETTER_AUTH_URL === account)
+          commands.push(sql("UPDATE options SET value='false' WHERE name='site:staging'"));
         const dates = [
           ["letter", "08"],
           ["sea", "15"],

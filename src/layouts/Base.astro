@@ -1,4 +1,5 @@
 ---
+import { blog, account as accountOrigin, isSite } from "../utils/origins";
 import Icon from "../components/Icon.astro";
 import { viewer } from "../server/auth";
 import { preferences } from "../utils/preferences";
@@ -17,8 +18,10 @@ else
     : "/" + other + "/";
 const { theme } = preferences(user, Astro.cookies);
 const name = "Chiehark " + (account ? "Account" : "Blog");
-const acc = "/account?lang=" + lang;
-const home = "/" + lang + "/";
+const deployed = isSite(url.origin);
+const acc = (deployed ? accountOrigin + "/" : "/account") + "?lang=" + lang;
+if (account && deployed && changeLang.pathname === "/account") changeLang.pathname = "/";
+const home = (deployed && account ? blog : "") + "/" + lang + "/";
 const logo = import.meta.env.PUBLIC_CK_PRIVATE_LOGO === "1" ? "/brand/logo.png" : "/mark.svg";
 const themes = [
   ["system", zh ? "跟随系统" : "System", "devices"],
@@ -51,27 +54,32 @@ const themes = [
       } catch {}
     </script>
   </head>
-  <body>
+  <body id="top">
     <a href="#main" class="skip" tabindex="0">
       {zh ? "跳到正文" : "Skip to content"}
     </a>
     <header>
       <div class="top row">
         <a class="brand row" href={account ? acc : home}>
-          <img src={logo} width="42" height="42" alt="" />
+          <img src={logo} width="40" height="40" alt="" />
           <span>
             Chiehark <b>{account ? "Account" : "Blog"}</b>
           </span>
         </a>
         {!account && (
-          <nav class="row">
+          <nav class="row" aria-label={zh ? "博客导航" : "Blog navigation"}>
             <a aria-current={url.pathname === home ? "page" : undefined} href={home}>
+              <Icon name={url.pathname === home ? "home_filled" : "home"} size={20} />
               {zh ? "首页" : "Home"}
             </a>
             <a
               aria-current={url.pathname.endsWith("/articles") ? "page" : undefined}
               href={home + "articles"}
             >
+              <Icon
+                name={url.pathname.endsWith("/articles") ? "auto_stories_filled" : "auto_stories"}
+                size={20}
+              />
               {zh ? "全部文章" : "All articles"}
             </a>
           </nav>
@@ -83,8 +91,14 @@ const themes = [
               <span>Blog</span>
             </a>
           ) : (
-            <a class="round" aria-label={zh ? "搜索" : "Search"} href={home + "articles#q"}>
-              <Icon name="search" size={24} />
+            <a
+              class="round find"
+              aria-label={zh ? "搜索" : "Search"}
+              title={zh ? "搜索文章" : "Search articles"}
+              href={home + "articles#q"}
+            >
+              <Icon name="search" size={22} />
+              <span>{zh ? "搜索文章" : "Search articles"}</span>
             </a>
           )}
           <a
@@ -95,10 +109,20 @@ const themes = [
             aria-label={zh ? "Switch to English" : "切换到中文"}
             title={zh ? "English" : "中文"}
           >
-            <Icon name="language" size={23} />
+            <Icon name="language" size={22} />
+            <span>{zh ? "EN" : "中"}</span>
           </a>
-          <button popovertarget="appearance" class="round" aria-label={zh ? "外观" : "Appearance"}>
-            <Icon name="contrast" size={23} />
+          <button
+            title={zh ? "外观" : "Appearance"}
+            popovertarget="appearance"
+            class="round"
+            aria-label={zh ? "外观" : "Appearance"}
+          >
+            {themes.map(([key, , icon]) => (
+              <span hidden={theme !== key} data-glyph={key}>
+                <Icon name={key === "system" ? "contrast" : icon} size={22} />
+              </span>
+            ))}
           </button>
           <div popover id="appearance">
             {themes.map(([key, label, icon]) => (
@@ -157,22 +181,54 @@ const themes = [
     <main id="main" tabindex="-1" class:list={["wrap", { account }]}>
       <slot />
     </main>
-    <footer class="row wrap spread">
-      <span>© {new Date().getFullYear()} Chiehark</span>
-      <div class="row">
-        <a href={home + "articles"}>{zh ? "全部文章" : "All articles"}</a>
-        <a href={acc}>Account</a>
-        <a href={"/rss.xml?lang=" + lang}>RSS</a>
-        <a href="https://github.com/Chiehark/Chiehark-Website">GitHub</a>
+    <footer class="site-foot">
+      <div class="row spread foot-row">
+        <a class="signature row" href={home}>
+          <Icon name="local_florist_filled" size={25} />
+          <span>Chiehark</span>
+          <small>© {new Date().getFullYear()}</small>
+        </a>
+        <div class="row foot-links">
+          <a href={home + "articles"}>
+            <Icon name="auto_stories" size={19} />
+            {zh ? "全部文章" : "All articles"}
+          </a>
+          <a href={acc}>
+            <Icon name="account_circle" size={19} />
+            {zh ? "账号中心" : "Account"}
+          </a>
+          <a href={(deployed ? blog : "") + "/rss.xml?lang=" + lang}>
+            <Icon name="rss_feed" size={19} />
+            RSS
+          </a>
+          <a href="https://github.com/Chiehark/Chiehark-Website">
+            <Icon name="code" size={19} />
+            GitHub
+          </a>
+          <a
+            class="round"
+            href="#top"
+            aria-label={zh ? "返回顶部" : "Back to top"}
+            title={zh ? "返回顶部" : "Back to top"}
+          >
+            <Icon name="arrow_upward" size={21} />
+          </a>
+        </div>
       </div>
     </footer>
     <div id="toast" role="status"></div>
     <script>
+      import { cookieScope } from "../utils/origins";
       import { request, toast } from "../utils/client";
       const html = document.documentElement,
         zh = html.lang !== "en";
       function cookie(key: string, value: string) {
-        document.cookie = key + "=" + value + "; Path=/; SameSite=Lax; Max-Age=31536000";
+        document.cookie =
+          key +
+          "=" +
+          value +
+          "; Path=/; SameSite=Lax; Max-Age=31536000" +
+          cookieScope(location.origin);
       }
       cookie("lang", zh ? "zh" : "en");
       cookie("emdash-locale", zh ? "zh-CN" : "en");
@@ -184,6 +240,9 @@ const themes = [
           (b.onclick = async () => {
             const mode = b.dataset.mode!;
             html.dataset.theme = mode;
+            document
+              .querySelectorAll<HTMLElement>("[data-glyph]")
+              .forEach((el) => (el.hidden = el.dataset.glyph !== mode));
             html.style.colorScheme = mode === "system" ? "light dark" : mode;
             cookie("theme", mode);
             try {

@@ -1,3 +1,4 @@
+import { account, blog } from "../../../utils/origins";
 import type { APIRoute } from "astro";
 import { auth, viewer } from "../../../server/auth";
 import { deny, sameSite, settings } from "../../../server/db";
@@ -20,6 +21,14 @@ const enrolled = new Set([
   "list-sessions",
 ]);
 export const ALL: APIRoute = async ({ params, request, url }) => {
+  if (
+    settings.BETTER_AUTH_URL === account &&
+    url.origin === blog &&
+    params.all === "sign-out" &&
+    request.method === "POST" &&
+    sameSite(request)
+  )
+    return auth().api.signOut({ headers: request.headers, asResponse: true });
   if (
     url.origin !== settings.BETTER_AUTH_URL ||
     !["GET", "POST"].includes(request.method) ||

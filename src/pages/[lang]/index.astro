@@ -33,22 +33,50 @@ const recent = entries.slice(0, 6);
       />
     </a>
   )}
-  <div class="row spread heading">
-    {lead ? (
-      <h2>{zh ? "最新文章" : "Latest articles"}</h2>
-    ) : (
-      <h1>{zh ? "最新文章" : "Latest articles"}</h1>
-    )}
-    <a class="text" href={"/" + lang + "/articles"}>
-      {zh ? "全部文章" : "All articles"} <Icon name="arrow_forward" size={20} />
-    </a>
-  </div>
-  <div class="grid">
-    {recent.map((post) => (
-      <PostCard {lang} {post} />
-    ))}
-  </div>
-  {!entries.length && !lead && (
-    <p>{zh ? "第一篇文章正在准备中。" : "The first post is on its way."}</p>
+  {!entries.length && !lead ? (
+    <section class="lead welcome-post">
+      <div class="copy">
+        <div class="eyebrow">
+          <Icon name="local_florist_filled" size={24} />
+          {zh ? "欢迎来到" : "Welcome to"}
+        </div>
+        <h1>Chiehark Blog</h1>
+        <p>
+          {zh
+            ? "这里会记录日常生活、设计灵感和旅途见闻。第一篇文章正在准备中。"
+            : "A place for notes on daily life, design and travel. The first story is on its way."}
+        </p>
+        <a class="action" href={"/rss.xml?lang=" + lang}>
+          <Icon name="rss_feed" size={21} />
+          {zh ? "订阅 RSS" : "Subscribe via RSS"}
+        </a>
+      </div>
+      <img
+        class="leadart illustration"
+        fetchpriority="high"
+        src="/art/letter.svg"
+        width="400"
+        height="270"
+        alt=""
+      />
+    </section>
+  ) : (
+    <>
+      <div class="row spread heading">
+        {lead ? (
+          <h2>{zh ? "最新文章" : "Latest articles"}</h2>
+        ) : (
+          <h1>{zh ? "最新文章" : "Latest articles"}</h1>
+        )}
+        <a class="text" href={"/" + lang + "/articles"}>
+          {zh ? "全部文章" : "All articles"} <Icon name="arrow_forward" size={20} />
+        </a>
+      </div>
+      <div class="grid">
+        {recent.map((post) => (
+          <PostCard {lang} {post} />
+        ))}
+      </div>
+    </>
   )}
 </Base>

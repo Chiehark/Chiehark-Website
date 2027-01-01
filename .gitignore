@@ -21,3 +21,4 @@ data.db-*
 /playwright-report/
 .private/
 /src/components/symbols.json
+/.emdash/seed.json

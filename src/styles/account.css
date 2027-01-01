@@ -18,12 +18,62 @@
   margin: 24px 0 14px;
   font-size: 48px;
 }
-.login img {
-  width: 100%;
-  margin-top: 18px;
-  object-fit: contain;
-  border-radius: 26px;
+.identity-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  width: 150px;
+  height: 114px;
+  margin: 24px 0 0 8px;
+  color: var(--rose);
+}
+.identity-mark:before,
+.identity-mark:after {
+  position: absolute;
+  content: "";
+  inset: 9px 17px;
+  background: var(--selected);
+  border-radius: 38% 46%;
+  transform: rotate(-14deg);
+  z-index: -1;
+}
+.identity-mark:after {
+  transform: rotate(14deg);
   background: var(--wash);
+  z-index: -2;
+  inset: 3px 4px;
+}
+.identity-mark svg + svg {
+  position: absolute;
+  right: -6px;
+  top: 4px;
+  transform: rotate(14deg);
+}
+.identity-mark svg:last-child {
+  left: -8px;
+  top: auto;
+  bottom: 9px;
+}
+main.account:has(.login) {
+  display: grid;
+  align-items: center;
+  padding-block: 36px;
+}
+.login.panel {
+  align-items: center;
+  width: 100%;
+  margin-block: 0;
+  box-shadow: 0 7px 32px #66294108;
+  background: linear-gradient(112deg, var(--surface), var(--paper) 55%);
+}
+.login input {
+  min-height: 52px;
+  margin-top: 4px;
+  border-color: color-mix(in srgb, var(--ink) 34%, var(--paper));
+}
+.login input:focus {
+  border-color: var(--rose);
 }
 .login .stack {
   gap: 13px;
@@ -176,7 +226,7 @@ dialog::backdrop {
     gap: 14px;
   }
   .profile-row > svg,
-  .welcome img {
+  .identity-mark {
     display: none;
   }
   .profile-row .avatar {
