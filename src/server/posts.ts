@@ -122,7 +122,7 @@ export const article = (lang: Lang, slug: string) =>
     slug,
   ).first<Post>();
 export const link = (lang: Lang, post: Pick<Post, "slug">) =>
-  "/" + lang + "/posts/" + encodeURIComponent(post.slug);
+  "/" + lang + "/posts/" + encodeURIComponent(post.slug) + "/";
 export function cover(post: Post) {
   const img = post.image && JSON.parse(post.image);
   if (img?.meta?.storageKey) return "/_emdash/api/media/file/" + img.meta.storageKey;

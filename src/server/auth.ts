@@ -34,7 +34,10 @@ export function auth() {
     ...(shared
       ? {
           trustedOrigins: [blog, account],
-          advanced: { crossSubDomainCookies: { enabled: true, domain: "chiehark.com" } },
+          advanced: {
+            ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+            crossSubDomainCookies: { enabled: true, domain: "chiehark.com" },
+          },
         }
       : {}),
     database: e.DB,

@@ -1,3 +1,10 @@
+import { cookieScope } from "./origins";
+export function remember(key: "theme" | "lang", value: string) {
+  const scope = "; Path=/; SameSite=Lax; Max-Age=31536000" + cookieScope(location.origin);
+  document.cookie = key + "=" + value + scope;
+  if (key === "lang")
+    document.cookie = "emdash-locale=" + (value === "zh" ? "zh-CN" : "en") + scope;
+}
 export async function request(op: string, body: object = {}) {
   const r = await fetch("/api/me", {
     method: "POST",

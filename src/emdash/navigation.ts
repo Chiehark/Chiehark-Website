@@ -1,3 +1,4 @@
+import { accountHome, isSite } from "../utils/origins";
 import symbols from "../components/symbols.json";
 
 // Only translate the default display labels. Never write them into the CMS schema.
@@ -49,4 +50,32 @@ export function navSymbol(item: {
   if (item.params?.taxonomy)
     return item.params.taxonomy === "tag" ? symbols.sell : symbols.category;
   return Object.hasOwn(routes, item.to) ? symbols[routes[item.to]] : null;
+}
+
+// Start on route entry. A failed response still leaves the other dashboard cards usable.
+export async function fetchTasks() {
+  try {
+    const res = await fetch("/api/tasks");
+    if (res.ok)
+      return (await res.json()) as {
+        role: number;
+        tasks: {
+          id: string;
+          title: string;
+          submitted: number;
+          version: number;
+          attempts: number;
+        }[];
+      };
+  } catch {
+    // Report transport and decoding failures through the same in-panel error as HTTP failures.
+  }
+  return null;
+}
+
+export function accountLink(tab?: string) {
+  const base = isSite(location.origin)
+    ? accountHome(location.origin, document.documentElement.lang.startsWith("zh") ? "zh" : "en")
+    : "/account";
+  return tab ? base + "?tab=" + tab : base;
 }

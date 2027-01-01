@@ -24,6 +24,7 @@ export default defineConfig({
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
       CK_SETUP_KEY: bindings.secret(),
+      ...(live ? { TURNSTILE_SECRET: bindings.secret() } : {}),
       EMDASH_ENCRYPTION_KEY: bindings.secret(),
       ...(live || process.env.CK_MAIL === "1"
         ? { EMAIL: bindings.sendEmail(), EMAIL_FROM: bindings.secret() }

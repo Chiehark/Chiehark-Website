@@ -2,7 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { worker } from "./miniflare.mjs";
 test("production build only serves the two sites, and all seeded translations start private", async (t) => {
-  const { db, fetchSite } = await worker(t, ".", true);
+  const used = new Set();
+  const { db, fetchSite } = await worker(t, ".", true, async (req) => {
+    if (
+      req.url !== "https://challenges.cloudflare.com/turnstile/v0/siteverify" ||
+      req.method !== "POST"
+    )
+      return new Response(null, { status: 503 });
+    const fields = new URLSearchParams(await req.text());
+    const proof = fields.get("response");
+    const success = !!fields.get("secret") && proof?.startsWith("local-proof") && !used.has(proof);
+    used.add(proof);
+    return Response.json({ success, hostname: "account.chiehark.com", action: "login" });
+  });
   const blog = "https://chiehark.com",
     account = "https://account.chiehark.com";
   const { results } = await db
@@ -30,13 +42,56 @@ test("production build only serves the two sites, and all seeded translations st
     assert.ok(text.includes(needle));
     assert.doesNotMatch(text, /<item>|\/posts\/(letter|garden|night|sea)/);
   }
-  const login = await fetchSite(account + "/?lang=en");
+  const login = await fetchSite(account + "/en/");
   assert.equal(login.status, 200);
-  assert.match(await login.text(), /Send sign-in link/);
+  const loginText = await login.text();
+  assert.match(loginText, /Send sign-in link/);
+  assert.match(loginText, /data-action="login"/);
+  assert.match(loginText, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/);
+  assert.equal(
+    (
+      await fetchSite(account + "/api/auth/sign-in/magic-link", {
+        method: "POST",
+        headers: { origin: account, "content-type": "application/json" },
+        body: "{}",
+      })
+    ).status,
+    403,
+  );
+  assert.equal((await fetchSite(account + "/zh/")).status, 200);
+  assert.equal(used.size, 0);
+  const submit = (proof = "local-proof", ip = "192.0.2.1") =>
+    fetchSite(account + "/api/auth/sign-in/magic-link", {
+      method: "POST",
+      headers: {
+        origin: account,
+        "content-type": "application/json",
+        "cf-turnstile-response": proof,
+        "cf-connecting-ip": ip,
+        "x-forwarded-for": "198.51.100." + used.size,
+      },
+      body: JSON.stringify({ email: "nobody@example.test", callbackURL: account + "/en/" }),
+    });
+  assert.equal((await submit()).status, 200);
+  assert.equal((await submit()).status, 403);
+  assert.equal(used.size, 1);
+  for (let n = 2; n <= 5; n++) assert.equal((await submit("local-proof-" + n)).status, 200);
+  assert.equal((await submit("local-proof-6")).status, 429);
+  assert.equal((await submit("local-proof-7", "192.0.2.2")).status, 200);
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM user").first("n"), 0);
+  for (const lang of ["zh", "en"]) {
+    const locked = await fetchSite(blog + "/" + lang + "/admin/");
+    assert.equal(locked.status, 302);
+    assert.equal(locked.headers.get("location"), account + "/" + lang + "/?next=dashboard");
+  }
   for (const [url, expected] of [
-    [blog + "/account?lang=zh", account + "/?lang=zh"],
-    [account + "/zh/", blog + "/zh/"],
-    [account + "/_emdash/admin/", blog + "/_emdash/admin/"],
+    [blog + "/account?lang=zh", account + "/zh/"],
+    [account + "/?lang=en", account + "/en/"],
+    [account + "/zh/articles/", blog + "/zh/articles/"],
+    [blog + "/en", blog + "/en/"],
+    [blog + "/zh/articles?q=a", blog + "/zh/articles/?q=a"],
+    [account + "/account?lang=en&tab=security", account + "/en/?tab=security"],
+    [account + "/_emdash/admin/", blog + "/zh/admin/"],
   ]) {
     assert.equal((await fetchSite(url)).headers.get("location"), expected);
   }

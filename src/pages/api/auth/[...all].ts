@@ -1,3 +1,4 @@
+import { verifyLogin } from "../../../server/turnstile";
 import { account, blog } from "../../../utils/origins";
 import type { APIRoute } from "astro";
 import { auth, viewer } from "../../../server/auth";
@@ -37,5 +38,12 @@ export const ALL: APIRoute = async ({ params, request, url }) => {
     return deny();
   const path = params.all || "";
   if (!open.has(path) && (!enrolled.has(path) || !(await viewer(request)))) return deny();
+  if (path === "sign-in/magic-link" && settings.BETTER_AUTH_URL === account) {
+    if (
+      request.method !== "POST" ||
+      !(await verifyLogin(request.headers.get("cf-turnstile-response"), settings.TURNSTILE_SECRET))
+    )
+      return Response.json({ error: "CHALLENGE_REQUIRED" }, { status: 403 });
+  }
   return auth().handler(request);
 };

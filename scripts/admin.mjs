@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
-function insert(file, match, replacement) {
+function insert(file, match, replacement, previous) {
   const code = readFileSync(file, "utf8");
   if (code.includes(replacement)) return;
+  if (previous && code.includes(previous)) match = previous;
   if (code.split(match).length !== 2) throw Error("Review native admin integration at " + match);
   writeFileSync(file, code.replace(match, replacement));
 }
@@ -11,6 +12,11 @@ const shell = "node_modules/emdash/src/astro/routes/admin.astro";
 insert(
   shell,
   "const resolvedLocale = resolveLocale(Astro.request);",
+  `import { viewer } from "/src/server/auth.ts";
+import { preferences } from "/src/utils/preferences.ts";
+const saved = preferences(await viewer(Astro.request), Astro.cookies);
+const chosenLang = Astro.url.searchParams.get("lang") ?? saved.lang;
+const resolvedLocale = chosenLang === "en" ? "en" : "zh-CN";`,
   `import { viewer } from "/src/server/auth.ts";
 import { preferences } from "/src/utils/preferences.ts";
 const saved = preferences(await viewer(Astro.request), Astro.cookies);
@@ -31,6 +37,7 @@ insert(
 insert(
   app,
   "const usersRoute = createRoute({",
+  'import { Navigate as AccountRedirect } from "@tanstack/react-router";\nimport {accountLink as ckAccount} from "../../../../src/emdash/navigation.ts";\nconst usersRoute = createRoute({',
   'import { Navigate as AccountRedirect } from "@tanstack/react-router";\nconst usersRoute = createRoute({',
 );
 for (const [original, tab] of [
@@ -44,9 +51,29 @@ for (const [original, tab] of [
     app,
     original,
     original.split("\n")[0] +
+      `\n\tcomponent: () => jsx(AccountRedirect, {href:ckAccount("${tab}"), replace:true, reloadDocument:true}),`,
+    original.split("\n")[0] +
       `\n\tcomponent: () => jsx(AccountRedirect, {href:"/account?tab=${tab}", replace:true, reloadDocument:true}),`,
   );
-insert(app, "jsx(CoreUpdateBanner, {})", 'jsx("chiehark-tasks", {}), jsx(CoreUpdateBanner, {})');
+// Only a real dashboard navigation may start these reads. Keep the original
+// query key so the native statistics card joins the request already in flight.
+insert(
+  app,
+  "component: DashboardPage,",
+  `component: DashboardPage,
+  preload: false,
+  gcTime: 0,
+  loader: ({context: {queryClient}}) => {
+    queryClient.prefetchQuery({queryKey: ["dashboard-stats"], queryFn: fetchDashboardStats});
+    return { tasks: ckTasks() };
+  },`,
+);
+insert(
+  app,
+  "jsx(CoreUpdateBanner, {})",
+  'jsx("chiehark-tasks", { initial: dashboardRoute.useLoaderData()?.tasks }), jsx(CoreUpdateBanner, {})',
+  'jsx("chiehark-tasks", {}), jsx(CoreUpdateBanner, {})',
+);
 insert(app, "jsx(ThemeToggle, {})", 'jsx("chiehark-preferences", {})');
 insert(
   shell,
@@ -62,6 +89,7 @@ insert(
 insert(
   app,
   "function NavMenuLink({ item, isActive }) {",
+  'import { navSymbol as ckNavSymbol, navLabel as ckLabel, fetchTasks as ckTasks } from "../../../../src/emdash/navigation.ts";\nfunction NavMenuLink({ item, isActive }) {',
   'import { navSymbol as ckNavSymbol, navLabel as ckLabel } from "../../../../src/emdash/navigation.ts";\nfunction NavMenuLink({ item, isActive }) {',
 );
 insert(
@@ -157,10 +185,39 @@ insert(
   '"data-testid": "dashboard-metric",',
   '"data-testid": "dashboard-metric", "data-icon":metric.ckIcon,',
 );
+// Keep native breadcrumbs. Route account actions through the member menu.
+const oldBrand = 'jsxs(Fragment, {children:[jsx("chiehark-brand",{}),jsx(AdminBreadcrumbs, {})]})';
+if (readFileSync(app, "utf8").includes(oldBrand))
+  insert(app, oldBrand, "jsx(AdminBreadcrumbs, { /* native */ })");
+const glyph = (name) => 'jsx("chiehark-symbol", {icon:"' + name + '"})';
+for (const [icon, name, after] of [
+  ["Plus", "add", "children: config.labelSingular ?? config.label"],
+  ["Upload", "upload_file", "children: _t5({"],
+]) {
+  const tail = ",\n\t\t\t\t" + after;
+  insert(app, "jsx(" + icon + ', { "aria-hidden": "true" })' + tail, glyph(name) + tail);
+}
 insert(
   app,
-  "jsx(AdminBreadcrumbs, {})",
-  'jsxs(Fragment, {children:[jsx("chiehark-brand",{}),jsx(AdminBreadcrumbs, {})]})',
+  'jsx(ArrowSquareOut, {\n\t\t\t\t\t\t\tclassName: "h-4 w-4 sm:me-1",\n\t\t\t\t\t\t\t"aria-hidden": "true"\n\t\t\t\t\t\t})',
+  glyph("open_in_new"),
+);
+const avatar = "jsx(UserAvatar, {\n\t\t\t\t\t\t\t\t\tuser,\n\t\t\t\t\t\t\t\t\tsize: 20";
+insert(app, avatar, avatar.replace("size: 20", "size: 34"));
+insert(
+  app,
+  "[user ? /* @__PURE__ */ jsx(UserAvatar, {\n\t\t\t\t\t\t\t\t\tuser,",
+  '[user && !user.avatarUrl ? jsx("span",{className:"ck-initial","aria-hidden":true,children:Array.from(displayName)[0]?.toUpperCase()}) : user ? /* @__PURE__ */ jsx(UserAvatar, {\n\t\t\t\t\t\t\t\t\tuser,',
+);
+const security =
+  'jsxs(Link$1, {\n\t\t\t\t\t\t\t\t\t\tto: "/settings/security",\n\t\t\t\t\t\t\t\t\t\tonClick: () => setUserMenuOpen(false),';
+insert(
+  app,
+  security,
+  'jsxs("a", {href:ckAccount(),className:"flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-kumo-tint",children:[' +
+    glyph("manage_accounts") +
+    ', "Chiehark Account"]}),' +
+    security,
 );
 insert(
   app,
@@ -168,3 +225,9 @@ insert(
   'children: [jsx("chiehark-symbol", {icon:metric.ckIcon}),metric.calendar ?',
 );
 insert(app, "}) : metric.label\n", "}) : metric.label]\n");
+
+insert(
+  app,
+  'basepath: "/_emdash/admin",',
+  'basepath: location.pathname.match(/^\\/(?:zh|en)\\/admin(?:\\/|$)/)?.[0].replace(/\\/$/,"") ?? "/_emdash/admin",',
+);

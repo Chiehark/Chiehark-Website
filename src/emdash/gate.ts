@@ -1,3 +1,4 @@
+import { accountHome, isSite } from "../utils/origins";
 import { matchInternalMediaKey } from "emdash/media/image-endpoint";
 import { defineMiddleware } from "astro:middleware";
 import { auth, viewer, type Viewer } from "../server/auth";
@@ -69,16 +70,19 @@ export const onRequest = defineMiddleware(async ({ request, url, redirect }, nex
   if (api.startsWith("media/file/")) {
     if (!(await mediaVisible(api.slice(11), user))) return deny(404);
   } else {
+    const center = isSite(url.origin)
+      ? accountHome(url.origin, url.searchParams.get("lang") === "en" ? "en" : "zh")
+      : "/account";
     if (!user || user.role < 20)
       return p.startsWith("/_emdash/admin")
-        ? redirect("/account?next=dashboard")
+        ? redirect(center + "?next=dashboard")
         : deny(user ? 403 : 401);
     if (api === "auth/logout")
       return request.method === "POST" && sameSite(request)
         ? auth().api.signOut({ headers: request.headers, asResponse: true })
         : deny();
     if (p === "/_emdash/admin/users" || p === "/_emdash/admin/settings/security")
-      return redirect("/account?tab=" + (p.endsWith("/users") ? "members" : "security"));
+      return redirect(center + "?tab=" + (p.endsWith("/users") ? "members" : "security"));
     if (
       /^admin\/(users|api-tokens|allowed-domains|oauth-clients|transfer)(\/|$)/.test(api) &&
       request.method !== "GET"

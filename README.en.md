@@ -1,8 +1,10 @@
 # Chiehark Website
 
+[![Verify](https://github.com/Chiehark/Chiehark-Website/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Chiehark/Chiehark-Website/actions/workflows/verify.yml) [![MIT](https://img.shields.io/badge/license-MIT-91335b)](LICENSE)
+
 [中文](README.md) · [Verification notes](verification/REPORT.md) · [Deployment checklist](verification/DEPLOY.md)
 
-A bilingual blog, invite-only account center and the native EmDash dashboard share one origin and one Better Auth session.
+A bilingual blog, invite-only account center and the native EmDash dashboard share a Better Auth session across two hosts.
 
 ## Run locally
 
@@ -36,9 +38,15 @@ After building, run `npm run scheduled` to exercise the Worker in an isolated Mi
 
 Run `node --test benchmarks/catalog.mjs` after building to check search and pagination over 1,200 bilingual articles in temporary databases. Run `node benchmarks/run.mjs --load 5 2,6,12 2` for a fixed-arrival pilot across seven workflows. The [verification report](verification/REPORT.md) records the test conditions and missed requests. Review the [deployment checklist](verification/DEPLOY.md) before connecting any real services.
 
+## Sign-in and profile photos
+
+- English and Chinese pages start with `/en/` and `/zh/`. Legacy links redirect. API endpoints and OAuth callbacks retain their original paths.
+- Production email link requests require a Turnstile check. Reading and passkey sign-in stay independent. Google and GitHub buttons appear when the deployment has the relevant credentials. Existing members can link identities under **Sign-in & security**.
+- In **Personal info**, choose a JPEG, PNG or WebP up to 8 MB. Crop and zoom locally. The browser sends only the 160 × 160 pixels and the server encodes a PNG. Uploaded photos appear on public comments. Changing or removing one retires its former URL.
+
 ## Production sites
 
-[Chiehark Blog](https://chiehark.com/) and [Chiehark Account](https://account.chiehark.com/) share a Worker. The [EmDash dashboard](https://chiehark.com/_emdash/admin/) requires publishing workspace access. The interface uses self-hosted Google Sans, Noto Sans SC and Material Symbols.
+[Chiehark Blog](https://chiehark.com/en/) and [Chiehark Account](https://account.chiehark.com/en/) share a Worker. The [EmDash dashboard](https://chiehark.com/en/admin/) requires publishing workspace access. The interface uses self-hosted Google Sans, Noto Sans SC and Material Symbols.
 
 Run `npm run build:live` and `node --test tests/domains.mjs` to verify both hostnames and draft isolation locally. The production build targets the domains above. Forks must change the domains and cookie scope before deployment. See the [deployment guide](verification/DEPLOY.md). Use `npm run build` for normal local development.
 

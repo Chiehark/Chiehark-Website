@@ -1,14 +1,16 @@
 # Chiehark Website
 
+[![Verify](https://github.com/Chiehark/Chiehark-Website/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Chiehark/Chiehark-Website/actions/workflows/verify.yml) [![MIT](https://img.shields.io/badge/license-MIT-91335b)](LICENSE)
+
 [English](README.en.md) · [验证记录](verification/REPORT.md) · [部署与恢复](verification/DEPLOY.md)
 
-一个中英文个人博客、仅限邀请的账号中心和原生 EmDash 编辑后台。三个入口共用一个域名和一套 Better Auth 会话。
+一个中英文个人博客、仅限邀请的账号中心和原生 EmDash 编辑后台。博客和仪表板位于主域，账号中心位于独立子域，三者共用 Better Auth 会话。
 
 | 入口 | 可以做什么 |
 | --- | --- |
-| [Chiehark Blog](http://localhost:4321/zh/) | 浏览精选与最新文章，切换中英文，按关键词、主题和日期检索。游客可读评论，成员可收藏、发表评论和回复。 |
-| [Chiehark Account](http://localhost:4321/account) | 管理个人资料、语言和外观、登录方式、设备、数据导出与注销。管理员还可发出、撤销邀请和分配角色。 |
-| [EmDash Dashboard](http://localhost:4321/_emdash/admin/) | 编辑稿件、上传媒体、送审、发布和排期。首页按角色突出个人草稿、待审版本或站点管理任务。 |
+| [Chiehark Blog](https://chiehark.com/zh/) | 浏览精选与最新文章，切换中英文，按关键词、主题和日期检索。游客可读评论，成员可收藏、发表评论和回复。 |
+| [Chiehark Account](https://account.chiehark.com/zh/) | 管理个人资料、语言和外观、登录方式、设备、数据导出与注销。管理员还可发出、撤销邀请和分配角色。 |
+| [EmDash Dashboard](https://chiehark.com/zh/admin/) | 编辑稿件、上传媒体、送审、发布和排期。首页按角色突出个人草稿、待审版本或站点管理任务。 |
 
 ## 本地运行
 
@@ -37,6 +39,12 @@ npm run local:preview
 - 文章发布后定时任务可生成另一种语言的译文。未配置翻译服务或任务尚未完成时展示原文。已发布的人工译文优先。
 - 注销前可分别选择匿名保留或移除已发布内容、评论。账号删除后，其他成员的回复保留。
 
+## 登录与头像
+
+- 中文和英文入口分别以 `/zh/` 和 `/en/` 开头。旧链接会跳转，接口与 OAuth 回调地址保持不变。
+- 正式站请求邮件登录链接时会校验 Turnstile。通行密钥和文章阅读无需此步骤。只有部署者配置了相应凭据，界面才会显示 Google 或 GitHub 按钮。已有成员可在「登录与安全」中主动关联身份。
+- 在「个人信息」中选择 JPG、PNG 或 WebP，最大 8 MB。在设备上缩放和预览后，浏览器只提交 160 × 160 像素，服务端重新编码为 PNG。公开评论使用上传的头像。移除或替换后，原上传地址不再提供图片。
+
 ## 开发与复验
 
 项目从 [EmDash Cloudflare Blog 模板](https://github.com/emdash-cms/emdash/tree/9787470108ded8a82d9a10b15e5953044ea48c46/templates/blog-cloudflare) 起步，使用 Astro、React、[Better Auth](https://better-auth.com/docs/integrations/astro)、Cloudflare Workers、D1 与 R2。安装和构建时，`scripts/integrate.mjs` 对锁定的 EmDash 版本接入统一认证、查询范围和后台扩展。上游代码不匹配时会停止，升级依赖前须重新核对并跑测试。
@@ -57,7 +65,7 @@ npm run check:public
 
 ## 正式站点
 
-[Chiehark Blog](https://chiehark.com/) 和 [Chiehark Account](https://account.chiehark.com/) 共用同一个 Worker。[原生仪表板](https://chiehark.com/_emdash/admin/) 需要创作权限。英语界面使用本地加载的 Google Sans，中文使用 Noto Sans SC，图标来自 Material Symbols。
+[Chiehark Blog](https://chiehark.com/zh/) 和 [Chiehark Account](https://account.chiehark.com/zh/) 共用同一个 Worker。[原生仪表板](https://chiehark.com/zh/admin/) 需要创作权限。英语界面使用本地加载的 Google Sans，中文使用 Noto Sans SC，图标来自 Material Symbols。
 
 执行 `npm run build:live` 再执行 `node --test tests/domains.mjs` 可在本地验证正式域名规则和草稿隔离，不会连接真实用户数据库。此构建指定上述两个域名。复用项目请先阅读[部署说明](verification/DEPLOY.md)，替换域名及 Cookie 范围。日常本地开发使用 `npm run build`。
 

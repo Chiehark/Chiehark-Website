@@ -1,16 +1,28 @@
 ---
-import { blog, account as accountOrigin, isSite } from "../utils/origins";
+import { blog, accountHome, isSite } from "../utils/origins";
+import Avatar from "../components/Avatar.astro";
 import Icon from "../components/Icon.astro";
 import { viewer } from "../server/auth";
 import { preferences } from "../utils/preferences";
 import "../styles/site.css";
-const { title, lang = "zh", account = false, description, canonical, alternate } = Astro.props;
+const {
+  title,
+  lang = "zh",
+  account = false,
+  description,
+  canonical,
+  alternate,
+  login,
+} = Astro.props;
 const user = await viewer(Astro.request);
 const zh = lang === "zh",
   other = zh ? "en" : "zh";
 const url = Astro.url;
 const changeLang = new URL(url);
-if (account) changeLang.searchParams.set("lang", other);
+if (account && isSite(url.origin)) {
+  changeLang.pathname = "/" + other + (url.pathname.includes("invite") ? "/invite/" : "/");
+  changeLang.searchParams.delete("lang");
+} else if (account) changeLang.searchParams.set("lang", other);
 else if (alternate) changeLang.pathname = alternate;
 else
   changeLang.pathname = /^\/(zh|en)(\/|$)/.test(url.pathname)
@@ -19,9 +31,12 @@ else
 const { theme } = preferences(user, Astro.cookies);
 const name = "Chiehark " + (account ? "Account" : "Blog");
 const deployed = isSite(url.origin);
-const acc = (deployed ? accountOrigin + "/" : "/account") + "?lang=" + lang;
-if (account && deployed && changeLang.pathname === "/account") changeLang.pathname = "/";
+const acc = accountHome(url.origin, lang);
 const home = (deployed && account ? blog : "") + "/" + lang + "/";
+const archive = home + "articles/";
+const atHome = !account && url.pathname === home;
+const dashboard = deployed ? blog + "/" + lang + "/admin/" : "/_emdash/admin/";
+const feed = (deployed ? blog : "") + "/rss.xml?lang=" + lang;
 const logo = import.meta.env.PUBLIC_CK_PRIVATE_LOGO === "1" ? "/brand/logo.png" : "/mark.svg";
 const themes = [
   ["system", zh ? "跟随系统" : "System", "devices"],
@@ -45,7 +60,7 @@ const themes = [
     {canonical && alternate && (
       <link rel="alternate" hreflang={other} href={new URL(alternate, url).href} />
     )}
-    <link rel="alternate" type="application/rss+xml" href={"/rss.xml?lang=" + lang} />
+    <link rel="alternate" type="application/rss+xml" href={feed} />
     <script is:inline>
       try {
         const t = document.documentElement.dataset.theme;
@@ -60,57 +75,45 @@ const themes = [
     </a>
     <header>
       <div class="top row">
-        <a class="brand row" href={account ? acc : home}>
+        <a class="brand row" aria-label={name} href={account ? acc : home}>
           <img src={logo} width="40" height="40" alt="" />
           <span>
             Chiehark <b>{account ? "Account" : "Blog"}</b>
           </span>
         </a>
-        {!account && (
-          <nav class="row" aria-label={zh ? "博客导航" : "Blog navigation"}>
-            <a aria-current={url.pathname === home ? "page" : undefined} href={home}>
-              <Icon name={url.pathname === home ? "home_filled" : "home"} size={20} />
-              {zh ? "首页" : "Home"}
-            </a>
-            <a
-              aria-current={url.pathname.endsWith("/articles") ? "page" : undefined}
-              href={home + "articles"}
-            >
-              <Icon
-                name={url.pathname.endsWith("/articles") ? "auto_stories_filled" : "auto_stories"}
-                size={20}
-              />
-              {zh ? "全部文章" : "All articles"}
-            </a>
-          </nav>
-        )}
         <div class="tools row">
           {account ? (
-            <a class="text back" aria-label={zh ? "返回博客" : "Back to Blog"} href={home}>
-              <Icon name="arrow_back" size={20} />
-              <span>Blog</span>
+            <a
+              class="round"
+              aria-label={zh ? "返回博客" : "Back to Blog"}
+              title={zh ? "返回博客" : "Back to Blog"}
+              href={home}
+            >
+              <Icon name="arrow_back" />
             </a>
           ) : (
-            <a
-              class="round find"
-              aria-label={zh ? "搜索" : "Search"}
-              title={zh ? "搜索文章" : "Search articles"}
-              href={home + "articles#q"}
-            >
-              <Icon name="search" size={22} />
-              <span>{zh ? "搜索文章" : "Search articles"}</span>
-            </a>
+            atHome && (
+              <nav aria-label={zh ? "博客导航" : "Blog navigation"}>
+                <a
+                  class="round find"
+                  aria-label={zh ? "搜索文章" : "Search articles"}
+                  href={archive}
+                >
+                  <Icon name="search" />
+                  <span>{zh ? "搜索文章" : "Search articles"}</span>
+                </a>
+              </nav>
+            )
           )}
           <a
-            class="round switch"
+            class="round"
             data-owner={user?.id ?? ""}
             data-language={other}
             href={changeLang.pathname + changeLang.search}
             aria-label={zh ? "Switch to English" : "切换到中文"}
             title={zh ? "English" : "中文"}
           >
-            <Icon name="language" size={22} />
-            <span>{zh ? "EN" : "中"}</span>
+            <Icon name="language" />
           </a>
           <button
             title={zh ? "外观" : "Appearance"}
@@ -120,16 +123,16 @@ const themes = [
           >
             {themes.map(([key, , icon]) => (
               <span hidden={theme !== key} data-glyph={key}>
-                <Icon name={key === "system" ? "contrast" : icon} size={22} />
+                <Icon name={key === "system" ? "contrast" : icon} />
               </span>
             ))}
           </button>
           <div popover id="appearance">
             {themes.map(([key, label, icon]) => (
               <button class="row" data-mode={key} aria-pressed={key === theme}>
-                <Icon name={icon} size={20} />
+                <Icon name={icon} />
                 {label}
-                <Icon name="check" size={17} />
+                <Icon name="check" />
               </button>
             ))}
           </div>
@@ -137,27 +140,25 @@ const themes = [
             <>
               <button
                 popovertarget="member"
-                class="avatar"
+                class="round member-trigger"
                 aria-label={zh ? "账号菜单" : "Account menu"}
               >
-                {user.image ? (
-                  <img src={user.image} alt="" referrerpolicy="no-referrer" />
-                ) : (
-                  (user.name || user.email)[0].toUpperCase()
-                )}
+                <Avatar name={user.name || user.email} image={user.image} />
               </button>
               <div popover id="member">
                 <strong>{user.name || user.email}</strong>
-                <a href={acc}>
-                  <Icon name="manage_accounts" />
-                  Chiehark Account
-                </a>
-                <a href={home + "articles?saved=1"}>
+                {!account && (
+                  <a href={acc}>
+                    <Icon name="manage_accounts" />
+                    Chiehark Account
+                  </a>
+                )}
+                <a href={archive + "?saved=1"}>
                   <Icon name="bookmark" />
                   {zh ? "我的收藏" : "Bookmarks"}
                 </a>
                 {user.role >= 20 && (
-                  <a href="/_emdash/admin/">
+                  <a href={dashboard}>
                     <Icon name="dashboard" />
                     {zh ? "仪表板" : "Dashboard"}
                   </a>
@@ -170,7 +171,7 @@ const themes = [
             </>
           ) : (
             !account && (
-              <a class="signin" href={acc}>
+              <a class="signin" href={login || acc}>
                 {zh ? "登录" : "Sign in"}
               </a>
             )
@@ -183,55 +184,32 @@ const themes = [
     </main>
     <footer class="site-foot">
       <div class="row spread foot-row">
-        <a class="signature row" href={home}>
-          <Icon name="local_florist_filled" size={25} />
-          <span>Chiehark</span>
-          <small>© {new Date().getFullYear()}</small>
-        </a>
-        <div class="row foot-links">
-          <a href={home + "articles"}>
-            <Icon name="auto_stories" size={19} />
-            {zh ? "全部文章" : "All articles"}
-          </a>
-          <a href={acc}>
-            <Icon name="account_circle" size={19} />
-            {zh ? "账号中心" : "Account"}
-          </a>
-          <a href={(deployed ? blog : "") + "/rss.xml?lang=" + lang}>
-            <Icon name="rss_feed" size={19} />
-            RSS
-          </a>
+        <small>© {new Date().getFullYear()} Chiehark</small>
+        <div class="foot-links row">
+          {!account && !atHome && (
+            <a href={feed}>
+              <Icon name="rss_feed" />
+              RSS
+            </a>
+          )}
           <a href="https://github.com/Chiehark/Chiehark-Website">
-            <Icon name="code" size={19} />
+            <Icon name="code" />
             GitHub
           </a>
-          <a
-            class="round"
-            href="#top"
-            aria-label={zh ? "返回顶部" : "Back to top"}
-            title={zh ? "返回顶部" : "Back to top"}
-          >
-            <Icon name="arrow_upward" size={21} />
-          </a>
+          {!account && !atHome && (
+            <a class="round" href="#top" aria-label={zh ? "返回顶部" : "Back to top"}>
+              <Icon name="arrow_upward" />
+            </a>
+          )}
         </div>
       </div>
     </footer>
     <div id="toast" role="status"></div>
     <script>
-      import { cookieScope } from "../utils/origins";
-      import { request, toast } from "../utils/client";
+      import { request, toast, remember } from "../utils/client";
       const html = document.documentElement,
         zh = html.lang !== "en";
-      function cookie(key: string, value: string) {
-        document.cookie =
-          key +
-          "=" +
-          value +
-          "; Path=/; SameSite=Lax; Max-Age=31536000" +
-          cookieScope(location.origin);
-      }
-      cookie("lang", zh ? "zh" : "en");
-      cookie("emdash-locale", zh ? "zh-CN" : "en");
+      remember("lang", zh ? "zh" : "en");
       const preference = async (data: object) => {
         if (html.dataset.member === "yes") await request("preference", data);
       };
@@ -244,7 +222,7 @@ const themes = [
               .querySelectorAll<HTMLElement>("[data-glyph]")
               .forEach((el) => (el.hidden = el.dataset.glyph !== mode));
             html.style.colorScheme = mode === "system" ? "light dark" : mode;
-            cookie("theme", mode);
+            remember("theme", mode);
             try {
               localStorage.setItem("emdash-theme", mode);
             } catch {}

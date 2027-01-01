@@ -1,8 +1,11 @@
-import { cookieScope } from "../utils/origins";
-import { request } from "../utils/client";
+import { fetchTasks } from "./navigation";
+import { accountHome } from "../utils/origins";
+import { request, remember } from "../utils/client";
 import symbols from "../components/symbols.json";
 import "./dashboard.css";
 const zh = document.documentElement.lang.startsWith("zh");
+const root = location.pathname.match(/^\/(?:zh|en)\/admin\//)?.[0] ?? "/_emdash/admin/";
+const accountPath = accountHome(location.origin, zh ? "zh" : "en");
 const t = (cn: string, en: string) => (zh ? cn : en);
 function element<K extends keyof HTMLElementTagNameMap>(
   type: K,
@@ -19,8 +22,9 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 class Tasks extends HTMLElement {
+  initial: ReturnType<typeof fetchTasks> | undefined;
   connectedCallback() {
-    this.load().catch(
+    this.load(this.initial).catch(
       () =>
         (this.textContent = t(
           "未能加载任务，请刷新页面。",
@@ -28,13 +32,11 @@ class Tasks extends HTMLElement {
         )),
     );
   }
-  async load() {
-    const r = await fetch("/api/tasks");
-    if (!r.ok) throw Error();
-    const { role, tasks } = (await r.json()) as {
-      role: number;
-      tasks: { id: string; title: string; submitted: number; version: number; attempts: number }[];
-    };
+  async load(requested = fetchTasks()) {
+    this.initial = undefined;
+    const data = await requested;
+    if (!data) throw Error();
+    const { role, tasks } = data;
     this.replaceChildren();
     this.dataset.role = String(role);
     if (!tasks.length && role !== 50) return;
@@ -52,7 +54,7 @@ class Tasks extends HTMLElement {
     );
     if (role === 50) {
       const members = element("a", t("成员与邀请", "Members & invitations"), "group");
-      members.href = "/account?tab=members";
+      members.href = accountPath + (accountPath.includes("?") ? "&" : "?") + "tab=members";
       header.appendChild(members);
     }
     this.appendChild(header);
@@ -60,13 +62,13 @@ class Tasks extends HTMLElement {
       this.appendChild(
         element(
           "p",
-          t("未发现逾期发布或翻译失败的文章。", "No overdue publications or failed translations."),
+          t("没有待处理的发布或翻译任务。", "No publication or translation issues to review."),
         ),
       );
     for (const item of tasks) {
       const row = element("div");
       const link = element("a", item.title || t("未命名", "Untitled"), "article");
-      link.href = "/_emdash/admin/content/posts/" + encodeURIComponent(item.id);
+      link.href = root + "content/posts/" + encodeURIComponent(item.id);
       row.appendChild(link);
       if (item.version) row.appendChild(element("small", "v" + item.version));
       if (role === 20 || (role === 50 && item.attempts)) {
@@ -96,25 +98,20 @@ class Tasks extends HTMLElement {
 }
 class Preferences extends HTMLElement {
   connectedCallback() {
-    const account = element("a", "", "manage_accounts");
-    account.title = t("账号中心", "Chiehark Account");
-    account.setAttribute("aria-label", account.title);
-    account.href = "/account";
-    const lang = element("button", zh ? "EN" : "中", "language");
+    const lang = element("button", "", "language");
     lang.title = t("切换到英语", "Switch to Chinese");
+    lang.setAttribute("aria-label", lang.title);
     lang.onclick = async () => {
       await request("preference", { lang: zh ? "en" : "zh" });
-      document.cookie =
-        "emdash-locale=" +
-        (zh ? "en" : "zh-CN") +
-        "; Path=/; Max-Age=31536000; SameSite=Lax" +
-        cookieScope(location.origin);
-      document.cookie =
-        "lang=" +
-        (zh ? "en" : "zh") +
-        "; Path=/; Max-Age=31536000; SameSite=Lax" +
-        cookieScope(location.origin);
-      location.reload();
+      const next = zh ? "en" : "zh";
+      remember("lang", next);
+      if (location.pathname.startsWith("/_emdash/")) location.reload();
+      else
+        location.assign(
+          location.pathname.replace(/^\/(zh|en)\//, "/" + next + "/") +
+            location.search +
+            location.hash,
+        );
     };
     const theme = element("select");
     theme.setAttribute("aria-label", t("外观", "Appearance"));
@@ -128,17 +125,13 @@ class Preferences extends HTMLElement {
     theme.value = document.documentElement.dataset.preference || "system";
     theme.onchange = async () => {
       await request("preference", { theme: theme.value });
-      document.cookie =
-        "theme=" +
-        theme.value +
-        "; Path=/; Max-Age=31536000; SameSite=Lax" +
-        cookieScope(location.origin);
+      remember("theme", theme.value);
       location.reload();
     };
     const mode = element("label", "", "contrast");
     mode.title = t("外观", "Appearance");
     mode.appendChild(theme);
-    this.replaceChildren(lang, mode, account);
+    this.replaceChildren(lang, mode);
   }
 }
 if (!customElements.get("chiehark-tasks")) customElements.define("chiehark-tasks", Tasks);
@@ -150,10 +143,10 @@ class Dock extends HTMLElement {
     this.setAttribute("aria-label", t("创作快捷导航", "Publishing shortcuts"));
     this.replaceChildren();
     for (const [path, label, glyph] of [
-      ["/_emdash/admin/content/posts", t("文章", "Posts"), "article"],
-      ["/_emdash/admin/calendar", t("日历", "Calendar"), "calendar_today"],
-      ["/_emdash/admin/media", t("媒体", "Media"), "perm_media"],
-      ["/account", t("账号", "Account"), "account_circle"],
+      [root + "content/posts", t("文章", "Posts"), "article"],
+      [root + "calendar", t("日历", "Calendar"), "calendar_today"],
+      [root + "media", t("媒体", "Media"), "perm_media"],
+      [accountPath, t("账号", "Account"), "account_circle"],
     ] as const) {
       const a = element("a", label, glyph);
       a.href = path;
@@ -161,12 +154,6 @@ class Dock extends HTMLElement {
     }
   }
 }
-class Brand extends HTMLElement {
-  connectedCallback() {
-    this.replaceChildren(element("span", t("创作中心", "Studio"), "space_dashboard"));
-  }
-}
-if (!customElements.get("chiehark-brand")) customElements.define("chiehark-brand", Brand);
 if (!customElements.get("chiehark-dock")) customElements.define("chiehark-dock", Dock);
 class MetricIcon extends HTMLElement {
   connectedCallback() {

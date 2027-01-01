@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 // Finite-state exploration. IDs 0 and 1 represent two devices competing for one invitation.
 // Revision numbers are bounded to 0, 1, 2. -1 denotes a missing snapshot.
@@ -55,3 +57,52 @@ while (queue.length) {
   }
 }
 console.log({ states: seen.size, transitions: edges });
+
+// The avatar key is a capability. Model each committed batch as one transition.
+// Explore all interleavings up to four operations on two owners against the actual trigger.
+const db = new DatabaseSync(":memory:");
+db.exec(
+  "PRAGMA foreign_keys=ON; CREATE TABLE user(id TEXT PRIMARY KEY,image TEXT); INSERT INTO user(id) VALUES ('A'),('B')",
+);
+db.exec(readFileSync("migrations/0006.sql", "utf8"));
+let checked = 0;
+function explore(owners, depth) {
+  if (depth === 4) return;
+  for (const owner of Object.keys(owners))
+    for (const op of ["upload", "rename", "remove", "delete"]) {
+      const expected = { ...owners };
+      const key = owner + depth;
+      db.exec("SAVEPOINT step");
+      if (op === "upload") {
+        db.prepare("INSERT OR REPLACE INTO ck_avatar(user_id,id,png) VALUES(?,?,X'01')").run(
+          owner,
+          key,
+        );
+        expected[owner] = key;
+      }
+      if (op === "remove") expected[owner] = null;
+      if (op === "delete") {
+        db.prepare("DELETE FROM user WHERE id=?").run(owner);
+        delete expected[owner];
+      } else
+        db.prepare("UPDATE user SET image=? WHERE id=?").run(
+          expected[owner] && "/api/avatar?id=" + expected[owner],
+          owner,
+        );
+      assert.deepEqual(
+        Object.fromEntries(
+          db
+            .prepare("SELECT user_id,id FROM ck_avatar")
+            .all()
+            .map((r) => [r.user_id, r.id]),
+        ),
+        Object.fromEntries(Object.entries(expected).filter(([, value]) => value)),
+      );
+      checked++;
+      explore(expected, depth + 1);
+      db.exec("ROLLBACK TO step; RELEASE step");
+    }
+}
+explore({ A: null, B: null }, 0);
+db.close();
+console.log({ avatarTransitions: checked });

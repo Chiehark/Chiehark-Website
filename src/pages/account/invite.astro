@@ -1,4 +1,5 @@
 ---
+import { accountHome } from "../../utils/origins";
 import { sql } from "../../server/db";
 import Base from "../../layouts/Base.astro";
 import { roleName } from "../../server/policy";
@@ -37,7 +38,7 @@ const lang = language(Astro.url.searchParams.get("lang")),
           : "This invitation has already been used, revoked or has expired."}
       </p>
     )}
-    <a class="action" href={"/account?lang=" + lang}>
+    <a class="action" href={accountHome(Astro.url.origin, lang)}>
       {zh ? "前往登录" : "Continue to sign in"}
     </a>
   </section>

@@ -1,3 +1,4 @@
+import { decode } from "fast-png";
 import test from "node:test";
 import * as fc from "fast-check";
 import assert from "node:assert/strict";
@@ -22,6 +23,7 @@ test("one verification token takes effect at most once, public registration stay
   assert.equal(get("SELECT count(*) n FROM users WHERE email=? AND role=10", email).n, 1);
   const cookie = success[0].split(";")[0];
   assert.equal((await call(cookie, "/_emdash/api/dashboard")).status, 403);
+  const lastPhoto = await avatars(cookie, email);
   const email2 = crypto.randomUUID() + "@example.test";
   const change = { op: "email", email: email2 };
   const ask = await me(cookie, change);
@@ -61,4 +63,64 @@ test("one verification token takes effect at most once, public registration stay
   const code = lastMail(email2).split("\n")[1];
   assert.equal((await me(cookie, { ...remove, code })).status, 200);
   assert.equal((await me(cookie, { op: "impact" })).status, 401);
+  assert.equal((await fetch(origin + lastPhoto)).status, 404);
 });
+
+async function avatars(cookie, email) {
+  const route = "/api/avatar";
+  const bytes = 160 * 160 * 4;
+  const upload = (auth, size = bytes, site = origin, type = "application/octet-stream") =>
+    fetch(origin + route + "?id=admin", {
+      method: "PUT",
+      headers: { cookie: auth, origin: site, "content-type": type },
+      body: new Uint8Array(size).fill(173),
+    });
+  const read = (key) => fetch(origin + key);
+  assert.equal((await upload("")).status, 401);
+  assert.equal((await upload(cookie, bytes, "https://elsewhere.test")).status, 403);
+  assert.equal((await upload(cookie, bytes, origin, "image/png")).status, 400);
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 1, max: 2 * bytes }).filter((n) => n !== bytes),
+      async (n) => assert.equal((await upload(cookie, n)).status, 400),
+    ),
+    { numRuns: 5, seed: 932 },
+  );
+  const other = get("SELECT image FROM user WHERE email='admin@example.test'").image;
+  const current = () => get("SELECT image FROM user WHERE email=?", email).image;
+  const keys = await Promise.all(
+    [upload(cookie), upload(cookie)].map(async (job) => {
+      const r = await job;
+      assert.equal(r.status, 200);
+      return (await r.json()).image;
+    }),
+  );
+  const key = current();
+  assert.ok(keys.includes(key));
+  assert.equal(new Set(keys).size, 2);
+  assert.equal((await read(keys.find((k) => k !== key))).status, 404);
+  const avatar = await read(key);
+  assert.equal(avatar.headers.get("content-type"), "image/png");
+  assert.equal(avatar.headers.get("x-content-type-options"), "nosniff");
+  const png = decode(new Uint8Array(await avatar.arrayBuffer()));
+  assert.deepEqual([png.width, png.height, png.channels], [160, 160, 4]);
+  assert.ok(png.data.every((v) => v === 173));
+  assert.equal((await me(cookie, { op: "profile", name: "Test" })).status, 200);
+  assert.equal(current(), key);
+  assert.equal(get("SELECT avatar_url FROM users WHERE email=?", email).avatar_url, key);
+  assert.equal(get("SELECT image FROM user WHERE email='admin@example.test'").image, other);
+  assert.equal((await call(cookie, route + "?id=admin", null, "DELETE")).status, 204);
+  assert.equal((await read(key)).status, 404);
+  assert.equal(current(), null);
+  assert.equal(get("SELECT image FROM user WHERE email='admin@example.test'").image, other);
+  assert.equal((await upload(cookie)).status, 200);
+  const last = current();
+  assert.equal(
+    (await me(cookie, { op: "profile", name: "Test", image: "https://example.test/me.png" }))
+      .status,
+    200,
+  );
+  assert.equal((await read(last)).status, 404);
+  assert.equal((await upload(cookie)).status, 200);
+  return current();
+}

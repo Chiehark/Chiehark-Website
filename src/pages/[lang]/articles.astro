@@ -1,4 +1,5 @@
 ---
+import { accountHome } from "../../utils/origins";
 import Base from "../../layouts/Base.astro";
 import Icon from "../../components/Icon.astro";
 import PostCard from "../../components/PostCard.astro";
@@ -10,7 +11,7 @@ if (lang !== Astro.params.lang) return Astro.rewrite("/404");
 const params = Astro.url.searchParams;
 const saved = params.has("saved"),
   me = await viewer(Astro.request);
-if (saved && !me) return Astro.redirect("/account?lang=" + lang);
+if (saved && !me) return Astro.redirect(accountHome(Astro.url.origin, lang));
 const title = saved ? (zh ? "我的收藏" : "Bookmarks") : zh ? "全部文章" : "All articles";
 const [posts, choices] = await Promise.all([
   list(lang, params, saved ? me?.id : undefined),

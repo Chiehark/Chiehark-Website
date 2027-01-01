@@ -1,3 +1,4 @@
+import { accountHome } from "./origins";
 import { request, toast } from "./client";
 const zh = document.documentElement.lang !== "en";
 const t = (cn: string, en: string) => (zh ? cn : en);
@@ -21,14 +22,26 @@ if (magic)
   magic.onsubmit = async (e) => {
     e.preventDefault();
     const button = magic.querySelector("button")!;
+    const widget = magic.querySelector<HTMLElement>(".cf-turnstile");
+    const form = new FormData(magic);
+    const proof = String(form.get("cf-turnstile-response") || "");
+    if (widget && !proof) {
+      status!.textContent = t("请等待安全验证完成后再试。", "Wait for verification and try again.");
+      return;
+    }
     button.disabled = true;
     try {
-      const email = String(new FormData(magic).get("email")).trim();
+      const email = String(form.get("email")).trim();
       const r = await fetch("/api/auth/sign-in/magic-link", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...(proof ? { "cf-turnstile-response": proof } : {}),
+        },
         body: JSON.stringify({ email, callbackURL }),
       });
+      if (r.status === 403 && widget)
+        throw Error(t("安全验证已失效，请重试。", "Verification expired. Please try again."));
       if (!r.ok)
         throw Error(t("暂时无法发信，请稍后再试。", "Unable to send email. Try again later."));
       status!.textContent = t(
@@ -38,6 +51,10 @@ if (magic)
     } catch (err) {
       feedback(err);
     } finally {
+      if (widget)
+        (window as Window & { turnstile?: { reset: (el: HTMLElement) => void } }).turnstile?.reset(
+          widget,
+        );
       button.disabled = false;
     }
   };
@@ -104,6 +121,12 @@ for (const form of document.querySelectorAll<HTMLFormElement>("form[data-op]")) 
     e.preventDefault();
     if (form.ariaBusy === "true") return;
     const values: Record<string, unknown> = Object.fromEntries(new FormData(form));
+    if (
+      op === "profile" &&
+      (!form.querySelector("details")?.open ||
+        values.image === form.querySelector<HTMLInputElement>("[name=image]")?.defaultValue)
+    )
+      delete values.image;
     if (op === "member") values.disabled = !!values.disabled;
     if (op === "delete")
       for (const k of ["keepPosts", "keepComments"]) values[k] = values[k] === "yes";
@@ -134,7 +157,8 @@ for (const form of document.querySelectorAll<HTMLFormElement>("form[data-op]")) 
         setTimeout(() => URL.revokeObjectURL(url), 2000);
       } else if (op === "link" && data.url) location.assign(data.url);
       else if (op === "delete") location.assign("/");
-      else if (op === "preference") location.assign("/account?lang=" + values.lang);
+      else if (op === "preference")
+        location.assign(accountHome(location.origin, String(values.lang)));
       else location.reload();
     } catch (err) {
       feedback(err);

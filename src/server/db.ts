@@ -2,6 +2,7 @@ import { allowedOrigin } from "../utils/origins";
 import { env } from "cloudflare:workers";
 
 export const settings = env as Cloudflare.Env & {
+  TURNSTILE_SECRET?: string;
   CK_SETUP_KEY?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;

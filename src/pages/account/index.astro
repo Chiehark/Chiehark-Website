@@ -1,5 +1,9 @@
 ---
+import { sitekey } from "../../server/turnstile";
+import { accountHome, isSite, blog } from "../../utils/origins";
 import Base from "../../layouts/Base.astro";
+import Avatar from "../../components/Avatar.astro";
+import Portrait from "../../components/Portrait.astro";
 import Icon from "../../components/Icon.astro";
 import { viewer, providers } from "../../server/auth";
 import { language } from "../../server/posts";
@@ -20,15 +24,25 @@ const tabs = [
   ["privacy", "lock", t("数据与隐私", "Data & privacy")],
   ...(me?.role === 50 ? [["members", "group", t("成员与邀请", "Members & invitations")]] : []),
 ];
+const shortTabs = [
+  t("资料", "Profile"),
+  t("安全", "Security"),
+  t("隐私", "Privacy"),
+  t("成员", "Members"),
+];
 const [tab, , heading] = tabs.find(([id]) => params.get("tab") === id) || tabs[0];
 const available = Object.keys(providers());
+const home = accountHome(Astro.url.origin, lang);
+const live = isSite(Astro.url.origin);
 const next = params.get("next") || "";
 const returnTo =
   next === "dashboard"
-    ? "/_emdash/admin/"
-    : /^\/(zh|en)\/posts\/[\w%-]+$/.test(next)
-      ? next
-      : "/account?lang=" + lang;
+    ? live
+      ? blog + "/" + lang + "/admin/"
+      : "/_emdash/admin/"
+    : /^\/(zh|en)\/posts\/[\w%-]+\/?$/.test(next)
+      ? (live ? blog : "") + next
+      : home;
 const identity = me && (me.name || me.email.split("@")[0]);
 const title = me ? heading : t("登录", "Sign in");
 const security = me && tab === "security";
@@ -50,8 +64,15 @@ const [sessions, keys, linked, users, invites] = await Promise.all([
       )
     : [],
   members
-    ? rows<{ id: string; name: string; email: string; role: number; disabled: number }>(
-        "SELECT * FROM ck_members ORDER BY role DESC,email",
+    ? rows<{
+        id: string;
+        name: string;
+        email: string;
+        image: string | null;
+        role: number;
+        disabled: number;
+      }>(
+        "SELECT m.*,u.image FROM ck_members m JOIN user u ON u.id=m.id ORDER BY m.role DESC,m.email",
       )
     : [],
   members
@@ -61,7 +82,9 @@ const [sessions, keys, linked, users, invites] = await Promise.all([
     : [],
 ]);
 const info = me && tab === "privacy" ? await impact(me.id) : null;
-const social = me ? ["google", "github"] : available;
+const social = ["google", "github"].filter(
+  (p) => available.includes(p) || linked.some((a) => a.providerId === p),
+);
 const label = (p: string) => (p === "google" ? "Google" : "GitHub");
 const opts = Object.keys(roles).map(Number);
 ---
@@ -75,12 +98,7 @@ const opts = Object.keys(roles).map(Number);
           {t("仅限受邀成员", "By invitation")}
         </div>
         <h1>{title}</h1>
-        <p>
-          {t(
-            "使用 Chiehark Account 继续访问博客、收藏和创作空间。",
-            "Use your Chiehark Account to access bookmarks and your writing space.",
-          )}
-        </p>
+        <p>{t("登录后即可收藏、评论和创作。", "Sign in to save, comment and write.")}</p>
         <div class="identity-mark" aria-hidden="true">
           <Icon name="verified_user" size={64} />
           <Icon name="local_florist_filled" size={34} />
@@ -99,8 +117,26 @@ const opts = Object.keys(roles).map(Number);
               placeholder="name@example.com"
             />
           </label>
+          {live && (
+            <div
+              class="cf-turnstile"
+              data-sitekey={sitekey}
+              data-size="compact"
+              data-appearance="interaction-only"
+              data-action="login"
+              data-language={zh ? "zh-cn" : "en"}
+            ></div>
+          )}
+          {live && (
+            <script
+              is:inline
+              src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+              async
+              defer
+            ></script>
+          )}
           <button class="action">
-            <Icon name="mail" size={19} />
+            <Icon name="mail" />
             {t("发送登录链接", "Send sign-in link")}
           </button>
         </form>
@@ -112,7 +148,7 @@ const opts = Object.keys(roles).map(Number);
         {social.map((p) => (
           <button data-provider={p} class="service">
             <Icon name={p === "google" ? "account_circle" : "vpn_key"} />
-            {label(p)}
+            {t("使用 " + label(p) + " 登录", "Continue with " + label(p))}
           </button>
         ))}
         <p role="status" class="status">
@@ -131,14 +167,16 @@ const opts = Object.keys(roles).map(Number);
   ) : (
     <div class="account-grid">
       <nav class="stack">
-        {tabs.map(([key, icon, name]) => (
+        {tabs.map(([key, icon, name], i) => (
           <a
             class="row"
-            href={"/account?lang=" + lang + "&tab=" + key}
+            href={home + (live ? "?tab=" : "&tab=") + key}
+            aria-label={name}
             aria-current={key === tab ? "page" : undefined}
           >
             <Icon name={icon} size={22} />
-            {name}
+            <span>{name}</span>
+            <span aria-hidden="true">{shortTabs[i]}</span>
           </a>
         ))}
       </nav>
@@ -147,17 +185,12 @@ const opts = Object.keys(roles).map(Number);
         {tab === "profile" && (
           <>
             <div class="profile-row row">
-              <div class="avatar">
-                {me.image ? (
-                  <img src={me.image} alt="" referrerpolicy="no-referrer" />
-                ) : (
-                  identity?.[0]?.toUpperCase()
-                )}
-              </div>
+              <Avatar name={identity} image={me.image} />
               <div>
                 <div class="eyebrow">{roleName(me.role, zh)}</div>
                 <h2>{identity}</h2>
                 <p>{me.email}</p>
+                <Portrait {zh} image={me.image} />
               </div>
               <Icon name="local_florist" size={94} />
             </div>
@@ -167,16 +200,19 @@ const opts = Object.keys(roles).map(Number);
                 {t("显示名称", "Display name")}
                 <input required name="name" value={identity} maxlength="50" autocomplete="name" />
               </label>
-              <label>
-                {t("头像网址 · 可选", "Profile image URL · Optional")}
-                <input
-                  type="url"
-                  pattern="https://.*"
-                  name="image"
-                  value={me.image || ""}
-                  placeholder="https://…"
-                />
-              </label>
+              <details>
+                <summary>{t("使用头像网址", "Use a photo URL")}</summary>
+                <label>
+                  HTTPS
+                  <input
+                    type="url"
+                    pattern="https://.*"
+                    name="image"
+                    value={me.image?.startsWith("https://") ? me.image : ""}
+                    placeholder="https://…"
+                  />
+                </label>
+              </details>
               <button class="action">{t("保存更改", "Save changes")}</button>
             </form>
             <form class="panel stack" data-op="preference">
@@ -249,12 +285,8 @@ const opts = Object.keys(roles).map(Number);
                       name={binding ? "id" : "provider"}
                       value={binding?.id || p}
                     />
-                    <button disabled={!binding && !available.includes(p)} class="text">
-                      {binding
-                        ? t("解除关联", "Unlink")
-                        : available.includes(p)
-                          ? t("关联", "Link")
-                          : t("未配置", "Not configured")}
+                    <button class="text">
+                      {binding ? t("解除关联", "Unlink") : t("关联", "Link")}
                     </button>
                   </form>
                 );
@@ -385,7 +417,10 @@ const opts = Object.keys(roles).map(Number);
               {users.map((u) => (
                 <form class="line" data-op="member">
                   <input type="hidden" name="id" value={u.id} />
-                  <span>{u.name || u.email}</span>
+                  <span class="row">
+                    <Avatar name={u.name || u.email} image={u.image} />
+                    {u.name || u.email}
+                  </span>
                   <select name="role" aria-label={t("角色", "Role")}>
                     {opts.map((n) => (
                       <option value={n} selected={n === u.role}>

@@ -1,3 +1,4 @@
+import { account, isSite } from "../../utils/origins";
 import type { APIRoute } from "astro";
 import { auth, viewer } from "../../server/auth";
 import { available } from "../../server/posts";
@@ -18,6 +19,8 @@ export const POST: APIRoute = async ({ request }) => {
   if (!a) return deny(400);
   if (!permitted(a, me.role)) return deny();
   const id = me.id;
+  const online = isSite(new URL(request.url).origin);
+  const lang = me.lang === "en" ? "en" : "zh";
   try {
     if (sensitive(a)) {
       const pending = await confirm(me, a, raw.code, raw.newCode);
@@ -28,9 +31,10 @@ export const POST: APIRoute = async ({ request }) => {
     switch (a.op) {
       case "profile":
         return update(
-          "UPDATE user SET name=?,image=nullif(?,''),updatedAt=datetime('now') WHERE id=?",
+          "UPDATE user SET name=?,image=CASE WHEN ? IS NULL THEN image ELSE nullif(?,'') END,updatedAt=datetime('now') WHERE id=?",
           a.name,
-          a.image,
+          a.image ?? null,
+          a.image ?? null,
           id,
         );
       case "preference":
@@ -131,8 +135,9 @@ export const POST: APIRoute = async ({ request }) => {
             a.email,
             "Chiehark · 加入邀请 · Invitation",
             "使用受邀邮箱登录。Sign in with your invited email within 7 days.\n" +
-              settings.BETTER_AUTH_URL +
-              "/account/invite?key=" +
+              (online
+                ? account + "/" + lang + "/invite/?key="
+                : settings.BETTER_AUTH_URL + "/account/invite?key=") +
               nonce,
           );
         } catch (error) {
@@ -169,7 +174,10 @@ export const POST: APIRoute = async ({ request }) => {
         return update("DELETE FROM session WHERE userId=? AND id=?", id, a.id);
       case "link":
         return auth().api.linkSocialAccount({
-          body: { provider: a.provider, callbackURL: "/account?tab=security" },
+          body: {
+            provider: a.provider,
+            callbackURL: online ? account + "/" + lang + "/?tab=security" : "/account?tab=security",
+          },
           headers: request.headers,
           asResponse: true,
         });

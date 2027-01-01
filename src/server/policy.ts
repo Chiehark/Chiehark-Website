@@ -22,7 +22,7 @@ export const action = z.discriminatedUnion("op", [
   }),
   form("profile", {
     name: z.string().trim().min(1).max(50),
-    image: z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(500)]),
+    image: z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(500)]).optional(),
   }),
   form("save", { article: id, saved: z.boolean() }),
   form("comment", { article: id, body: z.string().trim().min(1).max(3000), parent: id.nullable() }),

@@ -150,13 +150,13 @@ test("two HTTPS sites share one revocable session and reject unrelated origins",
   const logout = await api.api.signOut({ headers, asResponse: true });
   expect(logout.ok).toBe(true);
   expect(await api.api.getSession({ headers })).toBeNull();
-  fc.assert(
+  await fc.assert(
     fc.property(fc.uuid(), fc.string(), (id, q) => {
       const other = "https://" + id + ".chiehark.com";
       expect(allowedOrigin(other, account)).toBe(false);
       const link = new URL(blog + "/account?next=" + encodeURIComponent(q));
-      expect(destination(link)).toBe(account + "/" + link.search);
-      expect(destination(new URL(account + "/_emdash/admin/"))).toBe(blog + "/_emdash/admin/");
+      expect(destination(link)).toBe(account + "/zh/" + link.search);
+      expect(destination(new URL(account + "/_emdash/admin/"))).toBe(blog + "/zh/admin/");
       expect(destination(new URL(other + "/account"))).toBeNull();
     }),
     { seed: 4172, numRuns: 48 },

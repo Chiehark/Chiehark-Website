@@ -7,14 +7,30 @@ export const cookieScope = (origin: string) =>
 export function allowedOrigin(origin: string, base?: string) {
   return base === account ? isSite(origin) : origin === base;
 }
-export function destination(url: URL): string | null {
+export function accountHome(origin: string, lang: string) {
+  return isSite(origin) ? account + "/" + lang + "/" : "/account?lang=" + lang;
+}
+export function destination(url: URL, preferred = "zh"): string | null {
   const { origin, pathname: path, search } = url;
-  if (origin === blog && /^\/account(?:\/|$)/.test(path))
-    return account + (path === "/account" ? "/" : path) + search;
-  if (origin === account) {
-    if (path === "/account") return account + "/" + search;
-    if (/^\/(?:zh|en|_emdash\/admin|rss\.xml|sitemap\.xml)(?:\/|$)/.test(path))
-      return blog + path + search;
-  }
+  if (!isSite(origin)) return null;
+  const params = new URLSearchParams(search);
+  const lang = (params.get("lang") || preferred) === "en" ? "en" : "zh";
+  const query = params.has("lang")
+    ? search
+        .slice(1)
+        .split("&")
+        .filter((pair) => !new URLSearchParams(pair).has("lang"))
+        .join("&")
+        .replace(/^(.+)/, "?$1")
+    : search;
+  if (/^\/account(?:\/invite)?\/?$/.test(path) || (origin === account && path === "/"))
+    return account + "/" + lang + (path.includes("invite") ? "/invite/" : "/") + query;
+  if (origin === account && /^\/(?:zh|en)\/(?:posts|articles|admin)(?:\/|$)/.test(path))
+    return blog + path + search;
+  if (origin === account && /^\/(?:rss\.xml|sitemap\.xml)$/.test(path)) return blog + path + search;
+  if (/^\/_emdash\/admin(?:\/|$)/.test(path))
+    return blog + "/" + lang + path.slice(8).replace(/^\/admin$/, "/admin/") + query;
+  if (/^\/(?:zh|en)(?:\/(?:invite|articles|admin))?$/.test(path))
+    return origin + path + "/" + search;
   return null;
 }

@@ -1,3 +1,4 @@
+import { encode } from "fast-png";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { call, get, login, member, origin, lastMail } from "../local.mjs";
@@ -16,7 +17,7 @@ test("featured only once, filters survive language switch, theme survives reload
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/zh/");
   await expect(page.locator("h1")).toHaveText("写给读者的第一封信");
-  await expect(page.locator('a[href="/zh/posts/letter"]')).toHaveCount(1);
+  await expect(page.locator('a[href="/zh/posts/letter/"]')).toHaveCount(1);
   await expect(page.locator(".post")).toHaveCount(3);
   await page.getByRole("button", { name: "外观" }).click();
   await page.getByRole("button", { name: "深色" }).click();
@@ -32,7 +33,7 @@ test("featured only once, filters survive language switch, theme survives reload
   await expect(page.getByRole("searchbox")).toHaveValue("花");
   await expect(page.locator("[name=date]")).toHaveValue("2026-12");
   await page.getByText("Reset filters").click();
-  await page.locator('a[href="/en/posts/sea"]').click();
+  await page.locator('a[href="/en/posts/sea/"]').click();
   await expect(page.locator(".prose")).toContainText("The express takes forty minutes");
   expect(errors).toEqual([]);
 });
@@ -112,6 +113,7 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
   const compose = page.locator('main a[href$="/content/posts/new"]');
   const checkToolbar = async () => {
     await expect(page.locator("chiehark-dock a")).toHaveCount(4);
+    await expect(page.locator("chiehark-dock")).toBeHidden();
     await expect(compose).toBeVisible();
     const colors = await compose.evaluate((el) => {
       const css = getComputedStyle(el);
@@ -140,6 +142,13 @@ test("same session on Account, Blog and EmDash, sign out revokes it", async ({ c
   await expect(posts).toHaveText("Posts");
   for (const width of [320, 390, 767, 768, 960, 961, 1024, 1440]) {
     await page.setViewportSize({ width, height: 860 });
+    await expect(page.locator("chiehark-dock")).toBeVisible({ visible: width < 768 });
+    for (const icon of await page
+      .locator("chiehark-preferences svg,.ck-board > :first-child svg")
+      .all()) {
+      await expect(icon).toHaveCSS("width", "20px");
+      await expect(icon).toHaveCSS("height", "20px");
+    }
     await expect
       .poll(
         () =>
@@ -264,7 +273,9 @@ test("each feed contains only the four live articles with working localized link
     );
     expect(data.language).toBe(lang);
     expect(data.links.sort()).toEqual(
-      ["garden", "letter", "night", "sea"].map((slug) => origin + "/" + lang + "/posts/" + slug),
+      ["garden", "letter", "night", "sea"].map(
+        (slug) => origin + "/" + lang + "/posts/" + slug + "/",
+      ),
     );
     for (const url of data.links) expect((await page.request.get(url!)).status()).toBe(200);
   }
@@ -335,4 +346,100 @@ test("native writer saves a private draft, submits a version and withdraws it fr
     await editor.close();
     expect((await call(admin, api + "/" + id, undefined, "DELETE")).status).toBe(200);
   }
+});
+
+test("portrait preview, zoom, nickname-only edits and deletion stay in sync with the native dashboard", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, await login("admin@example.test"));
+  await page.goto("/account?lang=zh");
+  for (const width of [320, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 810 });
+    const nav = page.locator(".account-grid nav");
+    expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(nav.locator("a")).toHaveCount(4);
+    for (const icon of await nav.locator("svg").all())
+      await expect(icon).toHaveCSS("width", "20px");
+  }
+  await page.locator("#change-photo").click();
+  const dialog = page.locator("#portrait");
+  const file = dialog.locator("[type=file]");
+  const upload = async (buffer: Buffer) =>
+    file.setInputFiles({ buffer, name: "avatar.png", mimeType: "image/png" });
+  await upload(Buffer.from("invalid"));
+  await expect(dialog.locator("[role=status]")).not.toBeEmpty();
+  await expect(dialog.locator("[data-save]")).toBeDisabled();
+  const data = new Uint8Array(32 * 16 * 4).fill(255);
+  await upload(Buffer.from(encode({ width: 32, height: 16, channels: 4, depth: 8, data })));
+  await expect(dialog.locator("canvas")).toBeVisible();
+  await dialog.locator("[type=range]").press("ArrowRight");
+  await expect(dialog.locator("[type=range]")).toHaveValue("1.05");
+  await dialog.locator("[data-save]").click();
+  const photo = page.locator(".profile-row img");
+  await expect(photo).toHaveAttribute("src", /^\/api\/avatar\?id=/);
+  const path = await photo.getAttribute("src");
+  const form = page.locator("[data-op=profile]");
+  await form.locator("summary").click();
+  const saved = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame());
+  await form.locator("button").click();
+  await saved;
+  await expect(photo).toHaveAttribute("src", path!);
+  await page.goto("/_emdash/admin/");
+  await expect(page.locator("header button img")).toHaveAttribute("src", path!);
+  await page.locator("header button:has(img)").click();
+  await page.getByRole("link", { name: "Chiehark Account", exact: true }).click();
+  await page.locator("#change-photo").click();
+  await dialog.locator("[data-remove]").click();
+  await expect(photo).toHaveCount(0);
+  expect((await page.request.get(path!)).status()).toBe(404);
+});
+
+test("localized EmDash starts one request per card before the manifest, and recovers from unavailable tasks", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, await login("admin@example.test"));
+  const counts = { tasks: 0, dashboard: 0 };
+  page.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path === "/api/tasks") counts.tasks++;
+    if (path === "/_emdash/api/dashboard") counts.dashboard++;
+  });
+  // Use a locale-prefixed browser path with the local shell. Production Worker routing is exercised in domains.mjs.
+  await page.route("**/en/admin/**", async (route) => {
+    const u = new URL(route.request().url());
+    u.pathname = u.pathname.replace("/en/admin/", "/_emdash/admin/");
+    u.searchParams.set("lang", "en");
+    await route.fulfill({ response: await route.fetch({ url: u.href }) });
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route("**/_emdash/api/manifest*", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const manifest = page.waitForRequest("**/_emdash/api/manifest*");
+  await page.goto("/en/admin/", { waitUntil: "commit" });
+  try {
+    await manifest;
+    await expect.poll(() => counts).toEqual({ tasks: 1, dashboard: 1 });
+  } finally {
+    release();
+  }
+  const task = page.locator("chiehark-tasks");
+  await expect(task).toContainText("Members & invitations");
+  const post = page.locator('aside a[href$="/content/posts"]');
+  await expect(post).toHaveAttribute("href", "/en/admin/content/posts");
+  await expect(page.locator('[data-testid="dashboard-metric"]').first()).toBeVisible();
+  expect(counts).toEqual({ tasks: 1, dashboard: 1 });
+  await post.click();
+  await expect(page).toHaveURL(/\/en\/admin\/content\/posts/);
+  await page.route("**/api/tasks", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.goBack();
+  await expect(task).toContainText("Could not load tasks");
+  await expect(page.locator('[data-testid="dashboard-metric"]').first()).toBeVisible();
+  await page.reload();
+  await expect(task).toContainText("Members & invitations");
+  expect(counts.tasks).toBe(3);
 });

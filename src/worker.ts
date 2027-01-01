@@ -1,4 +1,4 @@
-import { account, allowedOrigin, destination } from "./utils/origins";
+import { blog, account, allowedOrigin, destination } from "./utils/origins";
 import { maintain } from "./server/translation";
 import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 import { viewer } from "./server/auth";
@@ -14,10 +14,24 @@ export default class Website extends EmDashWorker {
       const url = new URL(request.url);
       if (!allowedOrigin(url.origin, account)) return deny(404);
       if (["GET", "HEAD"].includes(request.method)) {
-        const target = destination(url);
+        const preferred = request.headers
+          .get("cookie")
+          ?.match(/(?:^|;\s*)lang=(zh|en)(?:;|$)/)?.[1];
+        const target = destination(url, preferred);
         if (target) return Response.redirect(target, 302);
-        if (url.origin === account && url.pathname === "/")
-          request = new Request(account + "/account" + url.search, request);
+        const localized = url.pathname.match(/^\/(zh|en)\/(.*)$/);
+        if (localized) {
+          const [, lang, rest] = localized;
+          if (url.origin === account && (rest === "" || rest === "invite/")) {
+            url.pathname = rest ? "/account/invite" : "/account";
+            url.searchParams.set("lang", lang);
+            request = new Request(url, request);
+          } else if (url.origin === blog && rest.startsWith("admin/")) {
+            url.pathname = "/_emdash/" + rest;
+            url.searchParams.set("lang", lang);
+            request = new Request(url, request);
+          }
+        }
       }
     }
     if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {

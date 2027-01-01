@@ -1,0 +1,15 @@
+---
+const { name, image } = Astro.props;
+const initial = Array.from(String(name || "C").trim())[0]?.toUpperCase();
+---
+
+<span class="avatar" aria-hidden="true">
+  {initial}
+  {image && <img loading="lazy" referrerpolicy="no-referrer" src={image} alt="" />}
+</span>
+<script>
+  document.querySelectorAll<HTMLImageElement>(".avatar img").forEach((img) => {
+    if (img.complete && !img.naturalWidth) img.remove();
+    else img.addEventListener("error", () => img.remove(), { once: true });
+  });
+</script>

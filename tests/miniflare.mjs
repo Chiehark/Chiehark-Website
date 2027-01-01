@@ -4,7 +4,7 @@ import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 
-export async function worker(t, base = ".", live = false) {
+export async function worker(t, base = ".", live = false, verify) {
   const root = resolve(base, ".cloudflare/output/v1/workers/default");
   const cfg = JSON.parse(readFileSync(root + "/worker.config.json", "utf8"));
   const origin = live ? "https://account.chiehark.com" : "http://localhost:4321";
@@ -24,12 +24,14 @@ export async function worker(t, base = ".", live = false) {
   delete cfg.env.AI;
   delete cfg.env.EMAIL;
   delete cfg.env.EMAIL_FROM;
+  delete cfg.env.TURNSTILE_SECRET;
   for (const [name, value] of Object.entries({
     EMDASH_ENCRYPTION_KEY: "emdash_enc_v1_" + randomBytes(32).toString("base64url"),
     BETTER_AUTH_URL: origin,
     BETTER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
     CK_SETUP_KEY: key,
     LOCAL_MAILBOX: "1",
+    ...(verify ? { TURNSTILE_SECRET: crypto.randomUUID() } : {}),
   }))
     cfg.env[name] = { type: "text", value };
   const mf = new Miniflare({
@@ -38,7 +40,10 @@ export async function worker(t, base = ".", live = false) {
       {
         config: cfg,
         dev: {
-          outboundService: { type: "fetcher", handler: () => new Response(null, { status: 503 }) },
+          outboundService: {
+            type: "fetcher",
+            handler: verify ?? (() => new Response(null, { status: 503 })),
+          },
         },
       },
     ],

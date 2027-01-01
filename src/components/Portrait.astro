@@ -1,0 +1,145 @@
+---
+import Icon from "./Icon.astro";
+import { avatarSize } from "../utils/avatar";
+const { zh, image } = Astro.props;
+const t = (cn: string, en: string) => (zh ? cn : en);
+---
+
+<button type="button" class="text edit-photo" id="change-photo">
+  <Icon name="photo_camera" />
+  {t("更改头像", "Change photo")}
+</button>
+<dialog id="portrait" aria-labelledby="photo-title">
+  <div class="stack">
+    <h2 id="photo-title">{t("个人头像", "Profile photo")}</h2>
+    <canvas
+      aria-label={t("圆形预览", "Circular preview")}
+      width={avatarSize}
+      height={avatarSize}
+      hidden
+    ></canvas>
+    <label hidden>
+      {t("缩放", "Zoom")}
+      <input type="range" min="1" max="3" value="1" step="0.05" />
+    </label>
+    <p>
+      {t(
+        "JPG、PNG 或 WebP，最大 8 MB。头像将在公开评论中显示。",
+        "JPG, PNG or WebP up to 8 MB. Your photo appears on public comments.",
+      )}
+    </p>
+    <input type="file" accept="image/jpeg,image/png,image/webp" hidden />
+    <button type="button" class="tonal" data-choose>
+      <Icon name="upload_file" />
+      {t("选择图片", "Choose photo")}
+    </button>
+    {image && (
+      <button class="text" data-remove>
+        {t("移除头像", "Remove photo")}
+      </button>
+    )}
+    <p role="status"></p>
+    <div class="row">
+      <button class="text" data-cancel>
+        {t("取消", "Cancel")}
+      </button>
+      <button class="action" data-save disabled>
+        {t("保存头像", "Save photo")}
+      </button>
+    </div>
+  </div>
+</dialog>
+<script>
+  import { crop, avatarSize as size } from "../utils/avatar";
+  const dialog = document.querySelector<HTMLDialogElement>("#portrait");
+  if (dialog) {
+    const zh = document.documentElement.lang.startsWith("zh");
+    const file = dialog.querySelector<HTMLInputElement>("[type=file]")!;
+    const zoom = dialog.querySelector<HTMLInputElement>("[type=range]")!;
+    const canvas = dialog.querySelector("canvas")!;
+    const context = canvas.getContext("2d")!;
+    const status = dialog.querySelector<HTMLElement>("[role=status]")!;
+    const save = dialog.querySelector<HTMLButtonElement>("[data-save]")!;
+    const remove = dialog.querySelector<HTMLButtonElement>("[data-remove]");
+    let photo: ImageBitmap | undefined;
+    let generation = 0;
+    function paint() {
+      if (!photo) return;
+      context.clearRect(0, 0, size, size);
+      context.drawImage(
+        photo,
+        ...crop(photo.width, photo.height, Number(zoom.value)),
+        0,
+        0,
+        size,
+        size,
+      );
+    }
+    const reset = () => {
+      ++generation;
+      photo?.close();
+      photo = undefined;
+      save.disabled = canvas.hidden = zoom.parentElement!.hidden = true;
+      zoom.value = "1";
+      status.textContent = "";
+      file.value = "";
+    };
+    document.getElementById("change-photo")!.onclick = () => dialog.showModal();
+    dialog.onclose = reset;
+    dialog.querySelector<HTMLButtonElement>("[data-cancel]")!.onclick = () => dialog.close();
+    dialog.querySelector<HTMLButtonElement>("[data-choose]")!.onclick = () => file.click();
+    zoom.oninput = paint;
+    file.onchange = async () => {
+      const blob = file.files?.[0];
+      if (!blob) return;
+      reset();
+      const turn = generation;
+      try {
+        if (
+          blob.size > 8 * 1024 * 1024 ||
+          !["image/jpeg", "image/png", "image/webp"].includes(blob.type)
+        )
+          throw Error();
+        const decoded = await createImageBitmap(blob);
+        if (turn !== generation) {
+          decoded.close();
+          return;
+        }
+        photo = decoded;
+        paint();
+        save.disabled = canvas.hidden = zoom.parentElement!.hidden = false;
+      } catch {
+        if (turn === generation)
+          status.textContent = zh
+            ? "无法打开图片，请检查格式与大小。"
+            : "Check the image format and size.";
+      }
+    };
+    async function update(deleting = false) {
+      if (!dialog || dialog.ariaBusy === "true") return;
+      dialog.ariaBusy = "true";
+      try {
+        const response = await fetch(
+          "/api/avatar",
+          deleting
+            ? { method: "DELETE" }
+            : {
+                method: "PUT",
+                headers: { "content-type": "application/octet-stream" },
+                body: context.getImageData(0, 0, size, size).data,
+              },
+        );
+        if (!response.ok) throw Error();
+        location.reload();
+      } catch {
+        status.textContent = zh
+          ? "未能更新头像，请重试。"
+          : "Could not update your photo. Please try again.";
+      } finally {
+        dialog.ariaBusy = "false";
+      }
+    }
+    save.onclick = () => update();
+    if (remove) remove.onclick = () => update(true);
+  }
+</script>

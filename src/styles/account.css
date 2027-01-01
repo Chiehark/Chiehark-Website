@@ -76,6 +76,7 @@ main.account:has(.login) {
   border-color: var(--rose);
 }
 .login .stack {
+  min-width: 0;
   gap: 13px;
 }
 .login button {
@@ -129,12 +130,15 @@ main.account:has(.login) {
   grid-template-columns: 245px minmax(0, 1fr);
   gap: clamp(25px, 5vw, 76px);
 }
+.account-grid nav a span[aria-hidden] {
+  display: none;
+}
 .account-grid nav {
   margin-top: 4px;
   gap: 6px;
 }
 .account-grid nav a {
-  gap: 16px;
+  gap: 12px;
   padding: 13px 22px;
 }
 .account-grid nav a[aria-current] {
@@ -213,13 +217,23 @@ dialog::backdrop {
   }
   .account-grid nav {
     display: flex;
-    overflow: auto;
     gap: 3px;
   }
+  .account-grid nav a span:first-of-type {
+    display: none;
+  }
+  .account-grid nav a span[aria-hidden] {
+    display: inline;
+  }
   .account-grid nav a {
-    font-size: 14px;
-    gap: 6px;
-    padding: 10px 15px;
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    flex-direction: column;
+    border-radius: 20px;
+    font-size: 12px;
+    gap: 4px;
+    padding: 9px 0;
     white-space: nowrap;
   }
   .profile-row {
@@ -253,4 +267,38 @@ dialog::backdrop {
   .account .line span {
     overflow-wrap: anywhere;
   }
+}
+
+.account .edit-photo {
+  padding-inline: 0;
+}
+.account summary {
+  cursor: pointer;
+  color: var(--rose);
+  font-weight: 500;
+}
+#portrait canvas {
+  margin: auto;
+  border-radius: 50%;
+  background-color: var(--wash);
+}
+#portrait .row {
+  justify-content: flex-end;
+}
+#portrait [role="status"]:empty {
+  display: none;
+}
+#portrait [type="range"] {
+  padding: 0;
+  accent-color: var(--rose);
+}
+#portrait[aria-busy="true"] button {
+  pointer-events: none;
+}
+.login .cf-turnstile {
+  max-width: 100%;
+  overflow: auto;
+}
+.login .cf-turnstile:empty {
+  display: none;
 }

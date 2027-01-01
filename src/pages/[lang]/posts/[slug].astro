@@ -1,5 +1,7 @@
 ---
+import { accountHome, isSite } from "../../../utils/origins";
 import { PortableText } from "emdash/ui";
+import Avatar from "../../../components/Avatar.astro";
 import Base from "../../../layouts/Base.astro";
 import Icon from "../../../components/Icon.astro";
 import { article, language, meta, cover, link, type Post } from "../../../server/posts";
@@ -28,6 +30,8 @@ const post = preview
     : null
   : await article(lang, slug);
 if (!post || lang !== Astro.params.lang) return Astro.rewrite("/404");
+if (!preview && !Astro.url.pathname.endsWith("/") && Astro.url.hostname === "chiehark.com")
+  return Astro.redirect(Astro.url.pathname + "/" + Astro.url.search, 301);
 const id = post.article;
 const [saved, comments] = await Promise.all([
   me && !preview
@@ -40,19 +44,24 @@ const [saved, comments] = await Promise.all([
         parent_id: string;
         author_name: string;
         author_user_id: string;
+        avatar: string | null;
         body: string;
         created_at: string;
       }>(
-        "SELECT id,parent_id,author_name,author_user_id,body,created_at FROM _emdash_comments WHERE collection='posts' AND content_id=? AND status='approved' ORDER BY created_at,rowid",
+        "SELECT c.id,c.parent_id,c.author_name,c.author_user_id,c.body,c.created_at, (SELECT '/api/avatar?id='||a.id FROM ck_avatar a WHERE a.user_id=c.author_user_id) avatar FROM _emdash_comments c WHERE c.collection='posts' AND c.content_id=? AND c.status='approved' ORDER BY c.created_at,c.rowid",
         id,
       ),
 ]);
 const source = post.locale !== lang && !post.machine;
-const login = "/account?lang=" + lang + "&next=" + encodeURIComponent(Astro.url.pathname);
+const login =
+  accountHome(Astro.url.origin, lang) +
+  (isSite(Astro.url.origin) ? "?next=" : "&next=") +
+  encodeURIComponent(Astro.url.pathname);
 ---
 
 <Base
   {lang}
+  {login}
   title={post.title}
   description={post.excerpt}
   canonical={!preview ? new URL(link(lang, post), Astro.url).href : undefined}
@@ -62,7 +71,7 @@ const login = "/account?lang=" + lang + "&next=" + encodeURIComponent(Astro.url.
 >
   <article class="reader">
     <div class="row spread">
-      <a class="eyebrow" href={"/" + lang + "/articles"}>
+      <a class="eyebrow" href={"/" + lang + "/articles/"}>
         <Icon name="arrow_back" size={20} />
         {zh ? "全部文章" : "All articles"}
       </a>
@@ -154,6 +163,7 @@ const login = "/account?lang=" + lang + "&next=" + encodeURIComponent(Astro.url.
           data-author={c.author_name}
         >
           <div class="row">
+            <Avatar name={c.author_name} image={c.avatar} />
             <strong>{c.author_name}</strong>
             <small>{c.created_at.slice(0, 10)}</small>
           </div>
